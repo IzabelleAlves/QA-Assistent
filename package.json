@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TCC — base de integração Jira para assistência à elaboração de testes",
+  "description": "Assistente de QA — integração Jira para elaboração e revisão de testes",
   "engines": {
     "node": ">=22"
   },

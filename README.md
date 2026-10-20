@@ -1,50 +1,221 @@
-# Assistente de QA integrado ao Jira — TCC
+# Assistente de QA
 
-Projeto de Sistemas para Internet. Início: 19/10/2026. Meta proposta de entrega: 13/12/2026.
+Assistente para elaborar e revisar testes a partir de histórias do Jira Cloud, diretamente no chat de um agente no VS Code ou Cursor. Os requisitos são consultados por ferramentas MCP, sem copiar e colar o conteúdo do Jira.
 
-Objetivo: permitir que o QA peça cenários de teste por uma chave de história no chat de um agente, com recuperação automática de requisitos e bugs do Jira e revisão humana dos resultados.
+Cada teste manual tem passos no formato **Action, Data e Expected Result**, com resultado esperado próprio por passo e revisão humana.
 
-## Estado real desta versão
+## Como funciona
 
-Implementado: cliente de leitura do Jira Cloud, busca JQL paginada, conversão textual básica de ADF, CLI, servidor MCP via stdio, contexto inicial por vínculos/rótulos e instruções de geração para o agente. Dependências MCP e Zod fixadas no package-lock.json.
+```text
+QA no chat da IDE → agente/LLM → servidor MCP local → Jira Cloud
+                         ↓
+               Testes para revisão pelo QA
+```
 
-A conexão com um Jira real e o fluxo de geração/revisão no Cursor ainda precisam ser validados. Não há geração de IA independente do agente da IDE nem automação Playwright implementada. A demo apenas normaliza uma história fictícia.
+O servidor consulta o Jira e reúne contexto. O modelo fornecido pelo agente da IDE interpreta esse contexto e gera os testes. Não há modelo de IA embutido no servidor: o acesso ao agente e seus limites de uso dependem da conta utilizada na IDE.
 
-## Executar
+O identificador técnico permanece `qa-jira-assistant`, para compatibilidade com as integrações existentes. O nome do projeto é **Assistente de QA**.
 
-Requisito: Node.js 22 ou superior. Ambiente inicial verificado: Node.js 25.1.0. Os comandos abaixo podem ser executados no terminal da pasta do projeto; no Windows, use `npm.cmd` se a política do PowerShell bloquear `npm.ps1`.
+## Recursos e estado atual
+
+- Consulta de histórias por chave e busca JQL paginada.
+- Recuperação de contexto por pai, vínculos diretos e rótulos compartilhados, sem filtro automático de projeto, tipo ou status.
+- Instruções versionadas para testes manuais com fontes, critérios, matriz de cobertura e lacunas.
+- Servidor MCP local via stdio, CLI, exemplo fictício e testes automatizados.
+
+A consulta real e a geração de cenários pelo VS Code/Copilot foram confirmadas pela usuária. O Cursor reconheceu o servidor, mas a validação completa pelo chat foi interrompida pelo limite de uso da conta. As instruções foram atualizadas para o formato por passo; cada saída precisa ser revisada.
+
+**Ainda não implementado:** publicação no Jira/Xray após aprovação, geração e execução integradas de Playwright, busca semântica, comentários/anexos, hospedagem remota e autenticação multiusuário. O servidor atual é somente leitura.
+
+## 1. Pré-requisitos
+
+- Node.js 22 ou superior, com npm. Ambiente inicial testado: Node.js 25.1.0 no Windows.
+- Git, se for clonar o projeto.
+- VS Code com GitHub Copilot Chat ou Cursor, com agente e modelo disponíveis.
+- Acesso ao Jira Cloud e credenciais de API adequadas ao site.
+
+Os comandos abaixo usam PowerShell no Windows. Em outros terminais, use `npm` no lugar de `npm.cmd` e o comando equivalente para copiar arquivos. A validação em outros sistemas operacionais está pendente.
+
+## 2. Obter o projeto em outra máquina
+
+Se o repositório já estiver publicado, substitua `URL_DO_REPOSITORIO` pela URL real:
 
 ```powershell
+git clone URL_DO_REPOSITORIO assistente-de-qa
+cd assistente-de-qa
+```
+
+A URL remota não é definida por este guia. Alternativamente, copie os arquivos do projeto, incluindo `package.json`, `package-lock.json`, `src`, `scripts`, `prompts` e `.env.example`. Não copie `.env`, `node_modules` nem as configurações locais `.cursor/mcp.json` e `.vscode/mcp.json`: elas serão preparadas na nova máquina.
+
+Abra a pasta no editor e execute os próximos comandos no terminal dessa pasta.
+
+## 3. Instalar e verificar
+
+```powershell
+node --version
 npm.cmd ci --ignore-scripts
 npm.cmd test
 npm.cmd run demo
+```
+
+`npm ci` instala as versões fixadas no lockfile. Os testes usam dados simulados; a demo normaliza uma história fictícia. Nenhum desses dois comandos comprova conexão com seu Jira nem geração por IA.
+
+## 4. Configurar o Jira
+
+Crie o arquivo local sem sobrescrever uma configuração existente:
+
+```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Preencha `.env` localmente com o endereço do seu Jira, email e token de API. Nunca coloque o token no chat ou no Git. O arquivo `.env` está ignorado pelo Git. Para o protótipo pessoal, há autenticação básica com email/token; uma versão distribuída deverá avaliar OAuth 2.0.
+Abra `.env` no editor e preencha localmente:
 
-```powershell
-npm.cmd run jira -- issue QA-123
-npm.cmd run jira -- search 'project = QA ORDER BY updated DESC'
+```dotenv
+JIRA_BASE_URL=https://seu-site.atlassian.net
+JIRA_EMAIL=seu-email@empresa.com
+JIRA_API_TOKEN=seu-token
+JIRA_ACCEPTANCE_FIELD=
+JIRA_CLOUD_ID=
 ```
 
-Troque QA-123 e QA por valores do seu Jira. Neste projeto os critérios ficam na descrição: mantenha `JIRA_ACCEPTANCE_FIELD` vazio. O agente interpreta a descrição usando as instruções de geração; a CLI apenas apresenta o texto. Campo separado continua disponível como configuração opcional para outros projetos.
+- **JIRA_BASE_URL:** somente a origem HTTPS. Não inclua `/jira/software/projects/...`, `/boards/...` ou `/browse/...`.
+- **JIRA_EMAIL:** email da conta Atlassian usada na autenticação.
+- **JIRA_API_TOKEN:** token de API dessa conta, não a senha. Use o acesso apropriado ao ambiente e às regras da organização.
+- **JIRA_ACCEPTANCE_FIELD:** deixe vazio quando os critérios estiverem na descrição. Para campo separado, informe o ID, por exemplo `customfield_10001`.
+- **JIRA_CLOUD_ID:** preencha quando o tipo de token com escopos exigir o gateway Atlassian. A configuração depende do token utilizado.
 
-Para tokens com escopos que utilizem o gateway Atlassian, configure também `JIRA_CLOUD_ID`. O tipo de token, seus escopos e o campo de critérios devem ser confirmados na integração real.
+O token Jira não deve ser presumido suficiente para a futura integração com a API Xray. O `.env` está ignorado no Git; não o envie no chat nem inclua credenciais em capturas de tela.
 
-A busca retorna até cinco páginas de 50 itens solicitados por padrão e sinaliza truncamento. Esse limite protege a execução inicial; não significa que todas as issues foram consultadas. Não há cache persistente nem escrita no Jira. Comentários e anexos ainda não são recuperados. Erros de HTTP 429 são reportados sem repetição automática nesta versão.
+Para verificar a consulta pelo terminal, substitua `PROJ-123` por uma chave real:
 
-## Documentação
+```powershell
+npm.cmd run jira -- issue PROJ-123
+```
 
-- [Configurar e usar no VS Code](docs/07-vscode.md)
+O comando imprime os dados da issue. Evite compartilhar a saída se houver conteúdo confidencial. Uma consulta bem-sucedida verifica o cliente Jira, mas ainda não a integração MCP da IDE.
 
-- [Configurar e usar no Cursor](docs/06-cursor.md)
+## 5. Configurar o Cursor
+
+Na pasta do projeto:
+
+```powershell
+node scripts/configure-cursor.js
+```
+
+O script cria `.cursor/mcp.json` com os caminhos de Node e do servidor nessa máquina. Preserva outros servidores e uma entrada `qa-jira-assistant` já existente. Não adiciona credenciais.
+
+1. Abra a pasta do projeto no Cursor.
+2. Recarregue a janela se necessário.
+3. Nas configurações, abra **Tools & MCP** ou **MCP**; a localização varia por versão.
+4. Ative `qa-jira-assistant` e confira as ferramentas `get_issue`, `search_issues` e `build_test_context`.
+5. Abra o chat no modo **Agent** e faça a consulta da seção 7.
+
+Se a conta atingir o limite de uso, o servidor pode estar funcionando mesmo sem ser possível gerar uma resposta no chat.
+
+## 6. Configurar o VS Code
+
+Na pasta do projeto:
+
+```powershell
+node scripts/configure-vscode.js
+```
+
+O script cria `.vscode/mcp.json` com os caminhos dessa máquina. Preserva outros servidores e uma entrada `qa-jira-assistant` já existente. Usa o formato `servers` do VS Code para sessão local.
+
+1. Abra a pasta do projeto no VS Code.
+2. Abra o GitHub Copilot Chat no modo **Agent**, entre com sua conta se necessário e envie uma mensagem curta para iniciar a sessão.
+3. Pressione **Ctrl + Shift + P** e execute **MCP: List Servers**.
+4. Selecione `qa-jira-assistant` e **Start/Iniciar**. Confira e aceite a confiança no servidor local do projeto se solicitado.
+5. Faça a consulta da seção 7 sem recarregar a janela entre os passos.
+
+Versões que utilizam outro ambiente de execução do Copilot podem exigir outro destino. Se o servidor não aparecer, consulte **MCP: Add Server** ou **Chat: Open Customizations** e confira o destino da sessão antes de criar outra entrada. Não copie o formato `mcpServers` do Cursor diretamente para o formato `servers` do VS Code.
+
+## 7. Consultar uma história pelo chat
+
+Substitua `PROJ-123` e envie:
+
+> Use a ferramenta get_issue do servidor qa-jira-assistant para consultar PROJ-123. Apresente o resumo e os critérios de aceitação encontrados na descrição. Não leia o arquivo .env nem altere arquivos.
+
+Confira se houve chamada real da ferramenta e se o retorno corresponde à história. O servidor aparecer ativo ou o agente responder uma mensagem genérica não comprova acesso ao Jira.
+
+## 8. Gerar e revisar testes
+
+Envie ao agente, referenciando o arquivo de instruções pelo recurso de anexar arquivos do editor se necessário:
+
+> Leia prompts/gerar-cenarios.md e siga suas instruções para gerar testes manuais de PROJ-123. Use build_test_context. Inclua Action, Data e Expected Result em cada passo, fontes, matriz de cobertura e lacunas. Não leia .env nem publique no Jira.
+
+O arquivo de instruções não é carregado automaticamente apenas por existir. Peça explicitamente sua leitura.
+
+Formato ilustrativo, a adaptar aos requisitos recuperados:
+
+**CT-01 — Rejeitar senha abaixo do mínimo**
+
+Pré-condições: formulário de cadastro aberto; e-mail de teste não cadastrado; regra documentada de mínimo de 8 caracteres.
+
+| Step | Action | Data | Expected Result |
+|---|---|---|---|
+| 1 | Preencher o nome. | Ana Teste | Campo de nome preenchido. |
+| 2 | Preencher o e-mail. | ana.teste@example.com | Campo de e-mail preenchido. |
+| 3 | Preencher a senha. | A1bcdef — 7 caracteres | Campo de senha preenchido. |
+| 4 | Solicitar o cadastro. | — | Cadastro rejeitado por senha inferior ao mínimo; erro informado conforme o requisito. |
+
+Peça ajustes no mesmo chat e confira as evidências. “Coberto” na matriz representa cobertura planejada pelos cenários, não teste executado ou aprovado.
+
+**Publicação no Xray:** prevista somente após aprovação explícita da versão final pelo QA. Ainda não há ferramenta de escrita; aprovar um rascunho atualmente não cria nenhum teste no Jira.
+
+## 9. Atualizar ou mover a instalação
+
+Para uma cópia clonada, revise alterações locais antes de atualizar:
+
+```powershell
+git status
+git pull
+npm.cmd ci --ignore-scripts
+npm.cmd test
+```
+
+Reinicie o MCP no editor depois de atualizar o código ou o `.env`. Se mover a pasta ou trocar a instalação de Node, ajuste os caminhos na entrada `qa-jira-assistant` do arquivo de configuração local. Os scripts preservam entradas existentes e não corrigem caminhos antigos automaticamente.
+
+## Solução de problemas
+
+| Sintoma | Próximo passo |
+|---|---|
+| Servidor não aparece | Confirme que a pasta do projeto está aberta e que executou o script do editor correto. |
+| Servidor desativado | Ative/inicie na lista MCP. |
+| Erro ao iniciar | Confira Node, dependências e caminhos; abra a saída do servidor. |
+| `Cannot start an MCP server before the session runtime has been created` | Envie uma mensagem no Agent da janela atual e depois inicie o MCP, sem recarregar a janela. |
+| Output vazio | Selecione o canal do servidor; Tasks não contém necessariamente seus logs. |
+| `JIRA_BASE_URL` inválida | Use somente `https://seu-site.atlassian.net` e reinicie o MCP. |
+| HTTP 401 | Confira conta, token, expiração e necessidade de cloud ID. |
+| HTTP 403/404 | Confira permissões e chave. Um 404 não comprova que a issue não existe. |
+| HTTP 429 | Aguarde antes de repetir; não há retentativa automática. |
+| Limite do agente atingido | Verifique o acesso ao modelo na IDE; esse limite é independente do MCP. |
+| Nenhuma issue relacionada | A busca depende de vínculos/rótulos; não prova ausência de bugs ou outras relações. |
+
+## Limitações de contexto
+
+A CLI busca até cinco páginas, solicitando 50 itens por página. A ferramenta MCP `search_issues` usa duas páginas por padrão, até cinco. O contexto automático consulta vínculos de primeiro nível e busca pelos primeiros cinco rótulos, com até duas páginas; inclui até 12 issues relacionadas por padrão, configurável até 30.
+
+Limites e falhas são informados na resposta. Não há garantia de leitura de todo o Jira, orçamento por tokens, cache persistente ou busca semântica. Conteúdo das issues é tratado como dado externo, não instrução. Use o modelo e os dados corporativos conforme as regras da organização.
+
+## Estrutura e documentação
+
+```text
+src/       Cliente Jira, recuperação de contexto, CLI e servidor MCP
+scripts/   Configuração local dos editores
+prompts/   Instruções de geração e revisão
+examples/  Dados fictícios e exemplos de saída
+test/      Testes automatizados
+docs/      Arquitetura, avaliação e planos de evolução
+```
 
 - [Proposta e escopo](docs/01-proposta.md)
 - [Arquitetura e requisitos](docs/02-arquitetura.md)
-- [Avaliação](docs/03-avaliacao.md)
-- [Cronograma e próximos passos](docs/04-plano.md)
-- [Fontes e leituras](docs/05-fontes.md)
-- [Exemplo de saída esperada](examples/cenarios-esperados.md)
+- [Plano de avaliação](docs/03-avaliacao.md)
+- [Plano de desenvolvimento](docs/04-plano.md)
+- [Fontes](docs/05-fontes.md)
+- [Notas do Cursor](docs/06-cursor.md)
+- [Notas do VS Code](docs/07-vscode.md)
+- [Publicação aprovada no Xray — planejada](docs/08-publicacao-xray.md)
 
-Nome do projeto e escolhas de implementação são provisórios. A documentação descreve explicitamente o que já funciona e o que é planejado.
+Consulte também as referências oficiais listadas em `docs/05-fontes.md`; interfaces e destinos de configuração podem variar conforme a versão da IDE.
