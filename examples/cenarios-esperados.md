@@ -9,18 +9,24 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 - Prioridade proposta: alta, por afetar o valor calculado.
 - Fonte: DEMO-1, CA-1.
 - Pré-condições: carrinho com subtotal de R$ 100,00 e cupom ativo de 10% disponível no ambiente.
-- Passos: informar o cupom; solicitar sua aplicação; observar o subtotal.
-- Resultado esperado: desconto de R$ 10,00 e subtotal de R$ 90,00.
 - Estado: rascunho aguardando revisão.
+
+| Step | Action | Data | Expected Result |
+|---|---|---|---|
+| 1 | Informar o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado. |
+| 2 | Solicitar a aplicação do cupom. | — | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
 
 ## CT-002 — Rejeitar cupom expirado
 
 - Tipo: negativo; técnica: partição de equivalência.
 - Fonte: DEMO-1, CA-2.
 - Pré-condições: subtotal de R$ 100,00 e cupom conhecido como expirado.
-- Passos: informar e aplicar o cupom expirado.
-- Resultado esperado: cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado.
 - Estado: rascunho aguardando revisão.
+
+| Step | Action | Data | Expected Result |
+|---|---|---|---|
+| 1 | Informar o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado. |
+| 2 | Solicitar a aplicação do cupom. | — | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
 
 ## Matriz preliminar
 
