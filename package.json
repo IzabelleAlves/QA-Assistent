@@ -1,0 +1,19 @@
+{
+  "name": "qa-jira-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TCC — base de integração Jira para assistência à elaboração de testes",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "demo": "node src/cli.js demo",
+    "jira": "node --env-file=.env src/cli.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "zod": "3.25.76"
+  }
+}
