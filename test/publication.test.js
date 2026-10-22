@@ -47,6 +47,99 @@ test('rascunho sem aprovação ou escrita habilitada nunca cria teste', async ()
   await assert.rejects(service.publish(r.id), /desativada/);
   assert.equal(state.creates, 0);
 });
+
+const datasetInput = () => ({ ...input, tests: [{ ...input.tests[0],
+  steps: [{ action: 'Abrir ${relatorio}', data: '', expectedResult: 'Tela carregada' }],
+  dataset: { parameters: ['relatorio'], rows: ['Issue List', 'Hierarchical List', 'Test List', 'Requirement List', 'Custom API Object List'].map(v => [v]) },
+}] });
+
+for (const mode of ['success', 'timeout-after-write', 'timeout-before-write', 'divergent']) {
+  test(`dataset: uma issue e cinco iterações; recuperação ${mode}`, async () => {
+    const { service, state, xray } = await fixture();
+    let remote = null, imports = 0;
+    xray.createTest = async (fields, steps) => {
+      state.creates++;
+      assert.equal(steps[0].action, 'Abrir ${relatorio}');
+      return { key: 'QA-2', issueId: '102' };
+    };
+    xray.getDataset = async () => remote;
+    xray.importDataset = async (key, data) => {
+      assert.equal(key, 'QA-2'); imports++;
+      if (mode !== 'timeout-before-write') remote = structuredClone(data);
+      if (mode === 'divergent') remote.rows.pop();
+      if (mode.startsWith('timeout')) throw new Error('timeout');
+    };
+    const r = await service.prepare(datasetInput(), ['CT-1']);
+    await service.approve(r.id, r.hash);
+    let result = await service.publish(r.id);
+    assert.equal(result.results[0].datasetState, mode === 'success' ? 'confirmed' : 'uncertain');
+    result = await service.publish(r.id);
+    const confirmed = ['success', 'timeout-after-write'].includes(mode);
+    assert.equal(result.results[0].state, confirmed ? 'linked' : 'created');
+    if (confirmed) assert.equal(result.results[0].iterations, 5);
+    assert.equal(state.creates, 1);
+    assert.equal(imports, 1);
+    assert.equal(state.links, confirmed ? 1 : 0);
+  });
+}
+
+test('dataset pertence à versão aprovada e parâmetros ausentes são rejeitados', async () => {
+  const { service } = await fixture();
+  const bad = datasetInput();
+  bad.tests[0].dataset.parameters = ['outro'];
+  await assert.rejects(service.prepare(bad), /Parâmetros/);
+  delete bad.tests[0].dataset;
+  await assert.rejects(service.prepare(bad), /Parâmetros/);
+  const r = await service.prepare(datasetInput());
+  await service.approve(r.id, r.hash);
+  const stored = JSON.parse(await readFile(service.path(r.id), 'utf8'));
+  stored.draft.tests[0].dataset.rows[0][0] = 'Alterado';
+  await writeFile(service.path(r.id), JSON.stringify(stored));
+  await assert.rejects(service.publish(r.id), /alterado/);
+});
+
+test('dataset existente divergente impede preparar alteração no Test', async () => {
+  const { service, jira, xray, state } = await fixture();
+  jira.request = async () => ({ id: '102', fields: { project: { key: 'QA' }, summary: 'Teste' } });
+  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [] });
+  xray.getDataset = async () => ({ parameters: ['relatorio'], rows: [['Outro']] });
+  const draft = datasetInput();
+  draft.tests[0].destination = { mode: 'existing', issueKey: 'QA-2' };
+  await assert.rejects(service.prepare(draft), /outro dataset/);
+  assert.equal(state.creates, 0);
+});
+
+for (const changed of [false, true]) {
+  test(`dataset existente idêntico é preservado; mudança após revisão=${changed}`, async () => {
+    const { service, jira, xray, state } = await fixture();
+    const draft = datasetInput();
+    draft.tests[0].destination = { mode: 'existing', issueKey: 'QA-2' };
+    const original = jira.request;
+    jira.request = async (path, body) => path.includes('summary,project')
+      ? { id: '102', fields: { project: { key: 'QA' }, summary: 'Teste' } }
+      : original(path, body);
+    const steps = [];
+    let dataset = structuredClone(draft.tests[0].dataset), imports = 0;
+    xray.getTest = async () => ({ testType: { name: 'Manual' }, steps });
+    xray.addTestStep = async (id, step) => steps.push(step);
+    xray.getDataset = async () => dataset;
+    xray.importDataset = async () => { imports++; };
+    const r = await service.prepare(draft);
+    await service.approve(r.id, r.hash);
+    if (changed) {
+      dataset = { ...dataset, rows: [['Alterado']] };
+      await assert.rejects(service.publish(r.id), /Dataset existente mudou/);
+      assert.equal(steps.length, 0);
+    } else {
+      const result = await service.publish(r.id);
+      assert.equal(result.results[0].state, 'linked');
+      assert.equal(result.results[0].datasetState, 'confirmed');
+      assert.equal(steps.length, 1);
+    }
+    assert.equal(imports, 0);
+    assert.equal(state.creates, 0);
+  });
+}
 test('aprovação exata cria passos e vínculo; repetir não duplica', async () => {
   const { service, state } = await fixture();
   const r = await service.prepare(input);

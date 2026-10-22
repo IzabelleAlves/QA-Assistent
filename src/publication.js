@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { datasetSchema, sameDataset, emptyDataset } from './dataset.js';
 
 const key = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
 const text = z.string().trim().min(1).max(10000);
@@ -21,9 +22,14 @@ export const draftSchema = z.object({
     notes: z.string().max(10000).default(''),
     criteria: z.array(text).max(50).default([]),
     sources: z.array(text).max(50).default([]),
+    dataset: datasetSchema.optional(),
     steps: z.array(z.object({ action: text, data: z.string().max(10000).default(''), expectedResult: text }).strict()).min(1).max(100),
   }).strict()).min(1).max(30),
-}).strict().refine(d => new Set(d.tests.map(t => t.id)).size === d.tests.length, 'IDs de testes devem ser únicos.')
+}).strict().refine(d => d.tests.every(t => {
+  const refs = t.steps.flatMap(s => [...[s.action, s.data, s.expectedResult].join('\n').matchAll(/\$\{([^}]+)\}/g)].map(m => m[1]));
+  return refs.every(p => t.dataset?.parameters.includes(p)) && (!t.dataset || t.dataset.parameters.every(p => refs.includes(p)));
+}), 'Parâmetros dos passos e colunas do dataset devem corresponder; informe todas as linhas.')
+  .refine(d => new Set(d.tests.map(t => t.id)).size === d.tests.length, 'IDs de testes devem ser únicos.')
   .refine(d => !d.approvedTestIds || (new Set(d.approvedTestIds).size === d.approvedTestIds.length && d.approvedTestIds.length === d.tests.length && d.approvedTestIds.every(id => d.tests.some(t => t.id === id))), 'Cada teste aprovado deve corresponder a exatamente um item em tests, com o mesmo ID. Não agrupe casos em steps.')
   .refine(d => { const keys = d.tests.filter(t => t.destination.mode === 'existing').map(t => t.destination.issueKey); return new Set(keys).size === keys.length && !keys.includes(d.storyKey); }, 'Cada Test existente recebe um único caso; a história não pode ser usada como Test.');
 
@@ -82,6 +88,11 @@ export class PublicationService {
       const remote = await this.getXray().getTest(issue.id);
       if (remote.testType?.name !== 'Manual') throw new Error('A issue de destino deve ser um Test Manual do Xray; não será convertida automaticamente.');
       existing[t.id] = { issueKey: t.destination.issueKey, issueId: issue.id, title: issue.fields.summary, steps: stepsOf(remote), policy: 'append', notice: 'Preservar passos atuais e adicionar os passos aprovados ao final. Resumo, descrição e demais metadados existentes não serão alterados.' };
+      if (t.dataset) {
+        const current = await this.getXray().getDataset(t.destination.issueKey);
+        if (!emptyDataset(current, t.dataset) && !sameDataset(current, t.dataset)) throw new Error('O Test já tem outro dataset. Não será sobrescrito: escolha um novo Test ou revise o destino.');
+        existing[t.id].dataset = current;
+      }
     }
     const record = { id: randomUUID(), draft, target, existing, createdAt: new Date().toISOString(), approval: null, results: draft.tests.map(t => ({ id: t.id, state: 'pending' })) };
     record.hash = recordHash(record);
@@ -157,6 +168,7 @@ export class PublicationService {
           const updated = await this.locked(resourceLock, async () => {
             const current = await xray.getTest(before.issueId);
             if (current.testType?.name !== 'Manual' || digest(stepsOf(current)) !== digest(before.steps)) throw new Error('Os passos existentes mudaram desde a revisão. Prepare uma nova versão antes de publicar.');
+            if (t.dataset && !sameDataset(await xray.getDataset(before.issueKey), before.dataset)) throw new Error('Dataset existente mudou desde a revisão. Nenhum passo será adicionado.');
             Object.assign(item, { state: 'updating', key: before.issueKey, issueId: before.issueId, operation: 'updated', url: `${r.target.jiraSite}/browse/${before.issueKey}` });
             await this.save(r);
             const expected = [...before.steps];
@@ -199,6 +211,35 @@ export class PublicationService {
             await this.save(r);
             return r;
           }
+        }
+        if (t.dataset) {
+          // Consulta primeiro: recupera timeout após sucesso sem reenviar linhas.
+          const hex = digest({ site: r.target.jiraSite, issueKey: item.key });
+          const resourceLock = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+          const datasetReady = await this.locked(resourceLock, async () => {
+          try {
+            const current = await xray.getDataset(item.key);
+            if (!sameDataset(current, t.dataset)) {
+              if (item.datasetState === 'importing' || item.datasetState === 'uncertain') throw new Error('Importação anterior incerta; não repetir.');
+              if (!emptyDataset(current, t.dataset)) throw new Error('Dataset remoto divergente; não sobrescrever.');
+              item.datasetState = 'importing';
+              await this.save(r);
+              await xray.importDataset(item.key, t.dataset);
+              if (!sameDataset(await xray.getDataset(item.key), t.dataset)) throw new Error('Dataset importado não confirmado.');
+            }
+            item.datasetState = 'confirmed';
+            item.iterations = t.dataset.rows.length;
+            delete item.error;
+            await this.save(r);
+            return true;
+          } catch {
+            item.datasetState = 'uncertain';
+            item.error = 'Test existe, mas dataset não confirmado. Retome o mesmo rascunho: somente a leitura de valores idênticos libera a continuação; não há reimportação automática.';
+            await this.save(r);
+            return false;
+          }
+          });
+          if (!datasetReady) return r;
         }
         try {
           const existing = await jira.request(`issue/${item.key}?fields=issuelinks`);

@@ -240,7 +240,7 @@ Consulte também as referências oficiais listadas em `docs/05-fontes.md`; inter
 
 ### Quantidade de testes no Xray
 
-Cada caso aprovado gera uma issue Test, com seus próprios passos Action, Data e Expected Result. Oito casos aprovados geram oito issues, todas vinculadas à história. O agente envia os IDs aprovados e o servidor rejeita rascunhos que omitam algum desses IDs. A confirmação mostra quantas issues serão criadas ou atualizadas. O servidor confere a lista informada pelo agente; não tem acesso independente à conversa.
+Cada caso aprovado gera uma issue Test, com seus próprios passos Action, Data e Expected Result. Oito casos independentes aprovados geram oito issues, todas vinculadas à história. O agente envia os IDs aprovados e o servidor rejeita rascunhos que omitam algum desses IDs. A confirmação mostra quantas issues serão criadas ou atualizadas. O servidor confere a lista informada pelo agente; não tem acesso independente à conversa.
 
 ### Contexto automático com Teamwork Graph
 
@@ -248,4 +248,4 @@ Integração opcional pelo MCP oficial Atlassian, conectado à mesma IDE. Execut
 
 ### Casos parametrizados e datasets
 
-Quando apenas os dados mudam, o assistente deve propor uma estrutura de teste com parâmetros (por exemplo, `${relatorio}`) e uma tabela de dataset. Cinco relatórios com o mesmo fluxo representam um caso, uma issue e cinco iterações. Casos com regras ou fluxos distintos continuam separados. A geração/revisão dessa estrutura está orientada no agente; a gravação de datasets nativos no Xray ainda não está implementada no publicador. Não publicar apenas os passos omitindo o dataset.
+Quando apenas os dados mudam, o assistente deve propor uma estrutura de teste com parâmetros (por exemplo, `${relatorio}`) e uma tabela de dataset. Cinco relatórios com o mesmo fluxo representam um caso, uma issue e cinco iterações. Casos com regras ou fluxos distintos continuam separados. O publicador grava o dataset nativo no nível do Test e confere os valores exportados antes de concluir. Passos e dados integram a mesma aprovação. Datasets existentes diferentes não são sobrescritos. Integração validada com APIs simuladas; validação real do dataset ainda pendente. Veja [o guia Xray](docs/08-publicacao-xray.md).

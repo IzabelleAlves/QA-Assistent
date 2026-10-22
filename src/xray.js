@@ -1,4 +1,6 @@
- export class XrayClient {
+import { datasetCsv, parseDatasetCsv } from './dataset.js';
+
+export class XrayClient {
   constructor({ baseUrl = 'https://xray.cloud.getxray.app', clientId, clientSecret, fetchImpl = fetch }) {
     const url = new URL(baseUrl);
     const allowed = ['xray.cloud.getxray.app', 'us.xray.cloud.getxray.app', 'eu.xray.cloud.getxray.app', 'au.xray.cloud.getxray.app'];
@@ -25,6 +27,30 @@
   async authenticate() {
     this.token = await this.post('authenticate', { client_id: this.clientId, client_secret: this.clientSecret });
     if (typeof this.token !== 'string' || !this.token) throw new Error('Xray: autenticação não retornou token válido.');
+  }
+  async datasetRequest(key, form) {
+    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) throw new Error('Chave de Test inválida.');
+    if (!this.token) await this.authenticate();
+    let response;
+    try {
+      response = await this.fetch(`${this.baseUrl}/api/v2/dataset/${form ? 'import' : 'export'}?testIssueKey=${encodeURIComponent(key)}`, {
+        method: form ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(30000),
+        headers: { Authorization: `Bearer ${this.token}` }, ...(form ? { body: form } : {}),
+      });
+    } catch { throw new Error('Xray dataset: falha de rede; confirme o resultado antes de repetir.'); }
+    if (!form && response.status === 404) return null;
+    if (!response.ok) throw new Error(`Xray dataset HTTP ${response.status}. Verifique acesso e suporte à API.`);
+    return response;
+  }
+  async getDataset(key) {
+    const response = await this.datasetRequest(key);
+    return response ? parseDatasetCsv(await response.text()) : null;
+  }
+  async importDataset(key, dataset) {
+    const form = new FormData();
+    form.set('file', new Blob([datasetCsv(dataset)], { type: 'text/csv' }), 'dataset.csv');
+    await this.datasetRequest(key, form);
+    // O publicador confirma os valores por uma exportação posterior.
   }
   async createTest(fields, steps) {
     if (!this.token) await this.authenticate();

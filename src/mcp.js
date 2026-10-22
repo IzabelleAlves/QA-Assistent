@@ -15,7 +15,7 @@ export function createMcpServer(getClient, publication) {
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     } catch (error) {
       // JiraClient sanitiza erros HTTP/rede. Não devolver stack ou configuração.
-      const message = error instanceof z.ZodError ? 'Rascunho inválido: confira campos, limites e IDs únicos. Cada ID aprovado deve ter seu próprio teste em tests; não transforme casos independentes em steps.' : error instanceof SyntaxError ? 'Resposta ou configuração em formato inválido.' : error.message;
+      const message = error instanceof z.ZodError ? 'Rascunho inválido: confira campos, limites, IDs únicos e correspondência entre parâmetros dos passos e colunas/linhas do dataset. Cada ID aprovado deve ter seu próprio teste em tests; não transforme casos independentes em steps.' : error instanceof SyntaxError ? 'Resposta ou configuração em formato inválido.' : error.message;
       return { isError: true, content: [{ type: 'text', text: message }] };
     }
   };
@@ -38,7 +38,7 @@ export function createMcpServer(getClient, publication) {
   if (publication) {
     server.registerTool('prepare_xray_draft', {
       description: 'Somente após aprovação do escopo, pergunte se pode publicar, se usará Test existente (qual chave) ou novo, e confirme a história de destino. Exige destination por teste: create ou existing com issueKey. Salva versão para confirmação humana; existente recebe passos adicionais, preservando os atuais. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
-      inputSchema: { draft: draftSchema, approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).describe('Todos os IDs dos casos apresentados e aprovados no chat. Cada ID deve ter um item próprio em draft.tests. Oito casos = oito Tests, nunca oito steps em um Test.') },
+      inputSchema: { draft: draftSchema, approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).describe('Todos os IDs dos casos apresentados e aprovados no chat. Cada ID deve ter um item próprio em draft.tests. Oito casos independentes = oito Tests. Linhas de dataset são iterações de um caso e não recebem IDs separados.') },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, wrap(({ draft, approvedTestIds }) => publication.prepare(draft, approvedTestIds)));
     server.registerTool('get_xray_publication', {

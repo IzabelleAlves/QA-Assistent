@@ -1,0 +1,47 @@
+{
+  "storyKey": "DEMO-1",
+  "projectKey": "DEMO",
+  "tests": [
+    {
+      "id": "CT-REL-01",
+      "title": "Selecionar 17 campos nos relatórios",
+      "destination": {
+        "mode": "create"
+      },
+      "steps": [
+        {
+          "action": "Acessar a aba Fields do relatório ${relatorio}.",
+          "data": "",
+          "expectedResult": "A tela de configuração é carregada."
+        },
+        {
+          "action": "Selecionar exatamente 17 campos disponíveis.",
+          "data": "",
+          "expectedResult": "Os 17 campos são selecionados sem bloqueio de limite."
+        }
+      ],
+      "dataset": {
+        "parameters": [
+          "relatorio"
+        ],
+        "rows": [
+          [
+            "Issue List"
+          ],
+          [
+            "Hierarchical List"
+          ],
+          [
+            "Test List"
+          ],
+          [
+            "Requirement List"
+          ],
+          [
+            "Custom API Object List"
+          ]
+        ]
+      }
+    }
+  ]
+}
