@@ -1,90 +1,79 @@
 # Assistente de QA
 
-Assistente para elaborar e revisar testes a partir de histórias do Jira Cloud, diretamente no chat de um agente no VS Code ou Cursor. Os requisitos são consultados por ferramentas MCP, sem copiar e colar o conteúdo do Jira.
+Assistente para analisar histórias do **Jira Cloud**, gerar testes manuais e publicar os casos aprovados no **Xray Cloud**, pelo chat de um agente na IDE. O QA informa a história; as ferramentas recuperam os requisitos sem copiar e colar descrições.
 
-Cada teste manual tem passos no formato **Action, Data e Expected Result**, com resultado esperado próprio por passo e revisão humana.
+Os testes seguem **Action, Data e Expected Result por passo**. O agente também recomenda quando usar um dataset e quando manter casos separados.
 
-## Como funciona
+## O que o projeto faz
+
+| Recurso | Funcionamento |
+|---|---|
+| Consulta ao Jira | Recupera histórias por chave, critérios na descrição ou em campo customizado e resultados de busca JQL paginada. |
+| Contexto local | Busca pai, vínculos diretos e issues com rótulos compartilhados, incluindo bugs encontrados, sem restringir automaticamente projeto ou status. |
+| Contexto ampliado opcional | Orienta o agente a consultar o MCP oficial Atlassian/Teamwork Graph para relações, decisões, comentários e documentação disponíveis. |
+| Geração de testes | Propõe IDs, títulos, objetivos, prioridades justificadas, técnicas, pré-condições, passos, critérios, fontes e matriz de cobertura. |
+| Análise de datasets | Recomenda parametrização ou casos separados, explica a decisão e informa issues e iterações planejadas. |
+| Revisão | Aceita ajustes no chat e prepara uma versão persistida para aprovação humana. |
+| Publicação Xray | Cria Tests Manual ou acrescenta passos a Tests existentes escolhidos pelo QA e verifica o vínculo à história. |
+| Dataset nativo | Importa linhas no nível do Test e confere os valores por exportação. |
+| Retomada | Registra o progresso por caso para retomar vínculos pendentes e impedir repetição automática de operações incertas. |
+
+**Estado de validação:** consulta, geração e publicação de testes foram confirmadas pela usuária no ambiente real. Datasets foram validados com APIs simuladas; a primeira publicação real de dataset ainda precisa ser conferida. A conexão Teamwork Graph está preparada, mas depende de login e validação na IDE. Isso não equivale a certificação de compatibilidade com toda versão de editor ou ambiente corporativo.
+
+## Arquitetura e integrações
 
 ```text
-QA no chat da IDE → agente/LLM → servidor MCP local → Jira Cloud
-                         ↓
-               Testes para revisão pelo QA
+QA no chat do VS Code / Cursor / cliente MCP compatível
+                         |
+                 Agente e modelo da IDE
+                    /             \
+     qa-jira-assistant          atlassian-context (opcional)
+       MCP local stdio           MCP oficial remoto + OAuth
+          |       |                        |
+     Jira REST   Xray API           Contexto Atlassian / Graph
 ```
 
-O servidor consulta o Jira e reúne contexto. O modelo fornecido pelo agente da IDE interpreta esse contexto e gera os testes. Não há modelo de IA embutido no servidor: o acesso ao agente e seus limites de uso dependem da conta utilizada na IDE.
+O servidor local é escrito em JavaScript/Node.js, usando o SDK MCP e Zod para validação. **Ele não inclui um LLM:** a interpretação e a geração são feitas pelo modelo do agente da IDE. Disponibilidade, custos e limites desse modelo dependem da conta utilizada.
 
-O identificador técnico permanece `qa-jira-assistant`, para compatibilidade com as integrações existentes. O nome do projeto é **Assistente de QA**.
+| Integração | Papel e requisitos |
+|---|---|
+| Jira Cloud | Fonte de requisitos; email e token de API da conta autorizada. |
+| Xray Cloud | Testes manuais, passos, datasets e cobertura; Client ID e Client Secret próprios, além do acesso Jira para vínculos. |
+| VS Code + GitHub Copilot Chat | Cliente MCP com chat em modo Agent; script de configuração incluído. |
+| Cursor | Cliente MCP com chat em modo Agent; script de configuração incluído. |
+| Atlassian MCP / Teamwork Graph | Contexto complementar por servidor remoto; autenticação OAuth na IDE, permissões e disponibilidade da organização. Consultas enriquecidas consomem créditos Rovo. |
+| Outros clientes MCP | Podem usar o servidor local via stdio se suportarem o protocolo e Node local. A compatibilidade deve ser validada; não é uma extensão universal para qualquer IDE. |
+| Playwright | O agente pode propor um esboço de automação, mas o projeto ainda não possui geração/execução integrada nem validação de seletores. |
 
-## Uso no dia a dia
+Jira Server/Data Center, Xray Server/Data Center e outras ferramentas de gestão de testes não estão integrados. Os dois servidores MCP são coordenados pelo agente na IDE; o servidor local não chama o Teamwork Graph diretamente.
 
-Depois da instalação e conexão MCP, basta conversar com o agente:
+## Instalação em uma nova máquina
 
-> Gere os testes da SCRUM-5.
+Pré-requisitos: **Node.js 22 ou superior**, npm, acesso ao Jira Cloud e um agente com MCP habilitado. Git é necessário apenas se for clonar. O ambiente inicial foi Windows/PowerShell com Node.js 25.1.0; outros sistemas ainda precisam de validação.
 
-> Inclua casos de senha com 7, 8 e 9 caracteres.
-
-> Aprovei o escopo. Quero usar o Test SCRUM-6, vinculado à SCRUM-5.
-
-As instruções são carregadas pelo servidor e enviadas ao cliente MCP na inicialização e junto do contexto de teste. Você não precisa lembrar nomes de arquivos ou ferramentas. O agente deve perguntar apenas pelas informações e decisões faltantes. A aplicação dessas instruções depende do cliente/modelo e deve ser verificada na primeira geração.
-
-Ao publicar, o assistente reutiliza a aprovação existente ou apresenta uma confirmação na IDE (clientes com formulário MCP). O terminal é alternativa apenas para clientes sem esse suporte. IDs e ferramentas são gerenciados pelo agente. Reinicie o MCP após atualizar o projeto.
-
-## Recursos e estado atual
-
-- Consulta de histórias por chave e busca JQL paginada.
-- Recuperação de contexto por pai, vínculos diretos e rótulos compartilhados, sem filtro automático de projeto, tipo ou status.
-- Instruções versionadas para testes manuais com fontes, critérios, matriz de cobertura e lacunas.
-- Servidor MCP local via stdio, CLI, exemplo fictício e testes automatizados.
-
-A consulta real e a geração de cenários pelo VS Code/Copilot foram confirmadas pela usuária. O Cursor reconheceu o servidor, mas a validação completa pelo chat foi interrompida pelo limite de uso da conta. As instruções foram atualizadas para o formato por passo; cada saída precisa ser revisada.
-
-**Integração Xray preparada:** rascunho persistido, aprovação local por versão, criação de testes Manual e vínculo à história. Escrita desativada por padrão; validada com APIs simuladas, ainda sem publicação real. Veja o [guia Xray](docs/08-publicacao-xray.md).
-
-**Ainda não implementado:** geração e execução integradas de Playwright, busca semântica, comentários/anexos, hospedagem remota e autenticação multiusuário.
-
-## 1. Pré-requisitos
-
-- Node.js 22 ou superior, com npm. Ambiente inicial testado: Node.js 25.1.0 no Windows.
-- Git, se for clonar o projeto.
-- VS Code com GitHub Copilot Chat ou Cursor, com agente e modelo disponíveis.
-- Acesso ao Jira Cloud e credenciais de API adequadas ao site.
-
-Os comandos abaixo usam PowerShell no Windows. Em outros terminais, use `npm` no lugar de `npm.cmd` e o comando equivalente para copiar arquivos. A validação em outros sistemas operacionais está pendente.
-
-## 2. Obter o projeto em outra máquina
-
-Se o repositório já estiver publicado, substitua `URL_DO_REPOSITORIO` pela URL real:
+Se o projeto estiver em um repositório, use sua URL real:
 
 ```powershell
 git clone URL_DO_REPOSITORIO assistente-de-qa
 cd assistente-de-qa
-```
-
-A URL remota não é definida por este guia. Alternativamente, copie os arquivos do projeto, incluindo `package.json`, `package-lock.json`, `src`, `scripts`, `prompts` e `.env.example`. Não copie `.env`, `node_modules` nem as configurações locais `.cursor/mcp.json` e `.vscode/mcp.json`: elas serão preparadas na nova máquina.
-
-Abra a pasta no editor e execute os próximos comandos no terminal dessa pasta.
-
-## 3. Instalar e verificar
-
-```powershell
-node --version
 npm.cmd ci --ignore-scripts
 npm.cmd test
 npm.cmd run demo
 ```
 
-`npm ci` instala as versões fixadas no lockfile. Os testes usam dados simulados; a demo normaliza uma história fictícia. Nenhum desses dois comandos comprova conexão com seu Jira nem geração por IA.
+Não há URL pública de repositório definida neste guia. Também é possível copiar os arquivos do projeto, preservando `package-lock.json`, `src`, `scripts`, `prompts`, `examples` e `.env.example`. Instale as dependências na nova máquina. Não transfira credenciais, `node_modules` ou configurações MCP com caminhos da máquina anterior.
 
-## 4. Configurar o Jira
+Em terminais que não sejam PowerShell, use `npm` e adapte os comandos de cópia. Os testes usam serviços simulados; a demo usa uma história fictícia e não chama IA nem comprova conexão com Jira.
 
-Crie o arquivo local sem sobrescrever uma configuração existente:
+## Configuração do Jira
+
+Na pasta do projeto, crie o arquivo de configuração sem sobrescrever um existente:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Abra `.env` no editor e preencha localmente:
+Preencha localmente:
 
 ```dotenv
 JIRA_BASE_URL=https://seu-site.atlassian.net
@@ -94,96 +83,190 @@ JIRA_ACCEPTANCE_FIELD=
 JIRA_CLOUD_ID=
 ```
 
-- **JIRA_BASE_URL:** somente a origem HTTPS. Não inclua `/jira/software/projects/...`, `/boards/...` ou `/browse/...`.
-- **JIRA_EMAIL:** email da conta Atlassian usada na autenticação.
-- **JIRA_API_TOKEN:** token de API dessa conta, não a senha. Use o acesso apropriado ao ambiente e às regras da organização.
-- **JIRA_ACCEPTANCE_FIELD:** deixe vazio quando os critérios estiverem na descrição. Para campo separado, informe o ID, por exemplo `customfield_10001`.
-- **JIRA_CLOUD_ID:** preencha quando o tipo de token com escopos exigir o gateway Atlassian. A configuração depende do token utilizado.
+| Variável | Como preencher |
+|---|---|
+| `JIRA_BASE_URL` | Somente a origem HTTPS, sem caminho de projeto, board ou issue. |
+| `JIRA_EMAIL` | Email da conta Atlassian. |
+| `JIRA_API_TOKEN` | Token de API dessa conta; não a senha. |
+| `JIRA_ACCEPTANCE_FIELD` | Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`. |
+| `JIRA_CLOUD_ID` | Opcional, para autenticação que exija o gateway Atlassian com cloud ID. |
 
-O token Jira não deve ser presumido suficiente para a futura integração com a API Xray. O `.env` está ignorado no Git; não o envie no chat nem inclua credenciais em capturas de tela.
-
-Para verificar a consulta pelo terminal, substitua `PROJ-123` por uma chave real:
+Verifique com uma história à qual a conta tenha acesso:
 
 ```powershell
 npm.cmd run jira -- issue PROJ-123
 ```
 
-O comando imprime os dados da issue. Evite compartilhar a saída se houver conteúdo confidencial. Uma consulta bem-sucedida verifica o cliente Jira, mas ainda não a integração MCP da IDE.
+O comando imprime conteúdo da issue. O `.env` e os arquivos locais de configuração estão ignorados no Git; não envie tokens, segredos ou saídas confidenciais ao chat/repositório. O servidor resolve o `.env` pela localização do projeto, não pela pasta de trabalho do editor.
 
-## 5. Configurar o Cursor
+## Conectar à IDE
 
-Na pasta do projeto:
+Execute o script do editor utilizado:
 
 ```powershell
+# VS Code
+node scripts/configure-vscode.js
+
+# Cursor
 node scripts/configure-cursor.js
 ```
 
-O script cria `.cursor/mcp.json` com os caminhos de Node e do servidor nessa máquina. Preserva outros servidores e uma entrada `qa-jira-assistant` já existente. Não adiciona credenciais.
+Os scripts criam `.vscode/mcp.json` ou `.cursor/mcp.json`, com caminhos absolutos de Node e do servidor. Preservam outros servidores e a entrada `qa-jira-assistant` se ela já existir. Não corrigem caminhos antigos automaticamente.
 
-1. Abra a pasta do projeto no Cursor.
-2. Recarregue a janela se necessário.
-3. Nas configurações, abra **Tools & MCP** ou **MCP**; a localização varia por versão.
-4. Ative `qa-jira-assistant` e confira as ferramentas `get_issue`, `search_issues` e `build_test_context`.
-5. Abra o chat no modo **Agent** e faça a consulta da seção 7.
+**VS Code:** abra a pasta, entre no Copilot Chat em modo Agent e envie uma mensagem para iniciar a sessão. Na paleta `Ctrl+Shift+P`, abra `MCP: List Servers`, selecione `qa-jira-assistant` e inicie. Aceite a confiança no servidor se solicitado.
 
-Se a conta atingir o limite de uso, o servidor pode estar funcionando mesmo sem ser possível gerar uma resposta no chat.
+**Cursor:** abra a pasta e habilite `qa-jira-assistant` nas configurações MCP. Use o chat em modo Agent. Os nomes dos menus podem variar por versão.
 
-## 6. Configurar o VS Code
+Para outro cliente MCP, configure transporte **stdio**, executável Node local e argumento com o caminho absoluto de `src/server.js`. O identificador técnico é `qa-jira-assistant`; o nome do produto é **Assistente de QA**.
 
-Na pasta do projeto:
+No chat, teste:
+
+> Consulte PROJ-123 no Jira e apresente os critérios de aceitação.
+
+Confira a chamada real da ferramenta e o conteúdo retornado. Servidor ativo não comprova acesso ao Jira nem disponibilidade do modelo.
+
+## Contexto ampliado com Teamwork Graph — opcional
 
 ```powershell
-node scripts/configure-vscode.js
+node scripts/configure-atlassian.js
 ```
 
-O script cria `.vscode/mcp.json` com os caminhos dessa máquina. Preserva outros servidores e uma entrada `qa-jira-assistant` já existente. Usa o formato `servers` do VS Code para sessão local.
+O script adiciona `atlassian-context` aos dois editores usando o endpoint oficial `https://mcp.atlassian.com/v2/mcp`. Inicie essa conexão na IDE e complete o login/consentimento Atlassian. A autenticação é separada das credenciais do `.env`.
 
-1. Abra a pasta do projeto no VS Code.
-2. Abra o GitHub Copilot Chat no modo **Agent**, entre com sua conta se necessário e envie uma mensagem curta para iniciar a sessão.
-3. Pressione **Ctrl + Shift + P** e execute **MCP: List Servers**.
-4. Selecione `qa-jira-assistant` e **Start/Iniciar**. Confira e aceite a confiança no servidor local do projeto se solicitado.
-5. Faça a consulta da seção 7 sem recarregar a janela entre os passos.
+As instruções orientam o agente a procurar contexto relacionado automaticamente e citar suas fontes. O acesso depende das permissões, fontes conectadas e políticas da organização. Sem essa conexão, o assistente continua usando a recuperação local, informando a limitação.
 
-Versões que utilizam outro ambiente de execução do Copilot podem exigir outro destino. Se o servidor não aparecer, consulte **MCP: Add Server** ou **Chat: Open Customizations** e confira o destino da sessão antes de criar outra entrada. Não copie o formato `mcpServers` do Cursor diretamente para o formato `servers` do VS Code.
+Não se trata de memória permanente nem de leitura de todas as issues. Confira no histórico do chat se houve consulta ao MCP Atlassian. Veja o [guia Teamwork Graph](docs/09-contexto-teamwork-graph.md) e a [configuração oficial Atlassian](https://support.atlassian.com/atlassian-ai-gateway/docs/get-started-with-the-atlassian-remote-mcp-server/).
 
-## 7. Consultar uma história pelo chat
+## Configurar a publicação no Xray Cloud
 
-Substitua `PROJ-123` e envie:
+A geração de cenários funciona sem Xray. Para publicar, preencha também:
 
-> Use a ferramenta get_issue do servidor qa-jira-assistant para consultar PROJ-123. Apresente o resumo e os critérios de aceitação encontrados na descrição. Não leia o arquivo .env nem altere arquivos.
+```dotenv
+XRAY_BASE_URL=https://xray.cloud.getxray.app
+XRAY_CLIENT_ID=seu-client-id
+XRAY_CLIENT_SECRET=seu-client-secret
+XRAY_WRITE_ENABLED=true
+XRAY_LINK_TYPE_ID=ID_REAL_DO_VINCULO
+XRAY_TEST_RELATION=outward
+XRAY_TEST_RELATION_LABEL=tests
+XRAY_EXTRA_FIELDS_JSON={}
+```
 
-Confira se houve chamada real da ferramenta e se o retorno corresponde à história. O servidor aparecer ativo ou o agente responder uma mensagem genérica não comprova acesso ao Jira.
+| Variável | Finalidade |
+|---|---|
+| `XRAY_BASE_URL` | Origem da região do Xray: global, `us`, `eu` ou `au`, conforme seu ambiente. |
+| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Credenciais da API Xray Cloud; não são o token Jira. |
+| `XRAY_WRITE_ENABLED` | `true` habilita publicação; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
+| `XRAY_LINK_TYPE_ID` | ID real do vínculo usado para cobertura. |
+| `XRAY_TEST_RELATION` | `outward` ou `inward`, visto do Test para a história. |
+| `XRAY_TEST_RELATION_LABEL` | Texto exato dessa direção, por exemplo `tests`. |
+| `XRAY_EXTRA_FIELDS_JSON` | Objeto com campos Jira adicionais obrigatórios na criação, quando necessários. |
 
-## 8. Gerar e revisar testes
+Descubra os tipos de vínculo disponíveis:
 
-Envie ao agente:
+```powershell
+node scripts/xray-review.js links
+```
+
+Selecione o tipo usado pelo Xray no seu ambiente, sem copiar IDs de outro projeto/site. Confirme a cobertura na interface Xray na primeira publicação. As contas devem ter acesso às issues e às operações necessárias no mesmo ambiente.
+
+O exemplo atual de `.env` habilita escrita com `true`; use `false` se quiser trabalhar apenas com rascunhos. **Reinicie o MCP após alterar código ou `.env`.** Detalhes em [publicação Xray](docs/08-publicacao-xray.md).
+
+## Uso no dia a dia
+
+Você não precisa mencionar arquivos, ferramentas ou IDs internos. As instruções são enviadas na inicialização MCP e na resposta de contexto; sua aplicação depende do agente/modelo.
 
 > Gere os testes manuais da PROJ-123.
 
-O servidor carrega automaticamente `prompts/gerar-cenarios.md`. Esse arquivo é mantido no projeto como fonte de configuração; o usuário não precisa anexá-lo ao chat.
+> Revise os cenários considerando os bugs relacionados e explique se recomenda dataset.
 
-Formato ilustrativo, a adaptar aos requisitos recuperados:
+> Aprovei o escopo. Crie um Test para cada caso independente e vincule todos à PROJ-123.
 
-**CT-01 — Rejeitar senha abaixo do mínimo**
+> Para o caso CT-01, use o Test existente PROJ-456. Crie novos Tests para os demais.
 
-Pré-condições: formulário de cadastro aberto; e-mail de teste não cadastrado; regra documentada de mínimo de 8 caracteres.
+O fluxo é: recuperar contexto → propor organização e testes → revisar → definir destino → confirmar publicação → retornar chaves e resultados por caso. Informações já fornecidas não devem ser perguntadas novamente.
+
+### Formato dos testes
+
+Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
-| 1 | Preencher o nome. | Ana Teste | Campo de nome preenchido. |
-| 2 | Preencher o e-mail. | ana.teste@example.com | Campo de e-mail preenchido. |
-| 3 | Preencher a senha. | A1bcdef — 7 caracteres | Campo de senha preenchido. |
-| 4 | Solicitar o cadastro. | — | Cadastro rejeitado por senha inferior ao mínimo; erro informado conforme o requisito. |
+| 1 | Preencher a senha no formulário de cadastro. | `A1bcdef` — 7 caracteres | Campo preenchido. |
+| 2 | Solicitar o cadastro com os demais campos válidos. | — | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
 
-Peça ajustes no mesmo chat e confira as evidências. “Coberto” na matriz representa cobertura planejada pelos cenários, não teste executado ou aprovado.
+Pré-condições ficam fora dos passos. Cada caso tem fontes, critérios e resultados próprios. A matriz representa cobertura planejada, não testes executados ou garantia de qualidade.
 
-**Publicação no Xray:** configure uma vez as variáveis `XRAY_*` e habilite a escrita conforme [este guia](docs/08-publicacao-xray.md). Depois peça no chat: “Publique os testes aprovados no SCRUM-6, vinculado à SCRUM-5”. O agente prepara o rascunho e a ferramenta solicita confirmação humana na IDE quando necessária. Mudanças de conteúdo/destino exigem nova revisão. Em clientes sem formulário MCP, há aprovação alternativa pelo terminal.
+### Dataset ou casos separados
 
-Após a aprovação do escopo, o agente pergunta se pode publicar, se deve usar um Test existente (solicita a chave) ou criar um novo, e confirma a história de destino. A escolha é obrigatória por caso. No Test existente, os passos atuais são preservados e os novos acrescentados, com prévia na revisão; não há substituição automática. Casos independentes não são agrupados em uma única issue sem definição do QA.
+O agente compara objetivo, preparação, ações e lógica de validação antes de apresentar os casos:
 
-## 9. Atualizar ou mover a instalação
+- Mesmo fluxo, mudando dados: recomenda dataset e explica o motivo.
+- Caminhos ou regras diferentes: recomenda casos separados.
+- História com grupos distintos: pode combinar as duas opções.
+- Evidência insuficiente: explicita a lacuna e pergunta o detalhe relevante.
 
-Para uma cópia clonada, revise alterações locais antes de atualizar:
+A recomendação é apresentada na revisão normal, sem aprovação extra. É uma análise do modelo, não uma classificação garantida pelo servidor.
+
+**Exemplo:** um passo “Acessar o relatório `${relatorio}`” e cinco valores de relatório representam **um caso, uma issue e cinco iterações planejadas**. Oito casos independentes representam oito issues. Cada iteração deve conseguir executar a sequência completa com a preparação indicada.
+
+O rascunho parametrizado contém:
+
+```json
+{
+  "parameters": ["relatorio"],
+  "rows": [["Issue List"], ["Test List"]]
+}
+```
+
+Esse objeto vai no campo `dataset` de um teste. Os parâmetros dos passos devem corresponder às colunas; cada linha precisa de uma célula textual por parâmetro. Veja o [exemplo completo](examples/xray-dataset.json).
+
+O publicador importa o dataset nativo no nível do Test e verifica os valores exportados. Não cria uma issue por linha e não inicia execuções. Aceita até 30 parâmetros e 200 linhas por teste. Datasets de Test Plan/Test Execution e parâmetros combinatoriais não são suportados.
+
+### Aprovação e escrita
+
+A confirmação mostra casos, destinos, passos, dataset e iterações. Em clientes com formulário MCP, a aprovação ocorre na IDE. Uma aprovação válida da mesma versão é reaproveitada. Caso o cliente não suporte formulário, o agente fornece o comando alternativo preenchido:
+
+```powershell
+node scripts/xray-review.js approve ID_DO_RASCUNHO
+```
+
+A CLI exige revisão e confirmação pessoal em terminal interativo. O agente não deve responder pelo QA. Depois, peça a publicação no mesmo chat. Qualquer mudança no conteúdo ou destino exige nova aprovação.
+
+Para Test existente, os passos são **acrescentados**, preservando os anteriores e os metadados. Não há substituição automática. Um dataset existente diferente bloqueia a operação; não será sobrescrito. O servidor compara o estado observado na revisão antes de alterar os passos.
+
+A lista de IDs aprovados deve corresponder aos itens do rascunho. Essa validação confere a lista enviada pelo agente; o servidor não lê a conversa para comprovar que o modelo incluiu todos os casos.
+
+## Falhas, histórico e retomada
+
+Rascunhos, aprovação e resultados ficam em `outputs/xray-drafts/`, fora do Git. Preserve esse histórico enquanto houver operações pendentes. Ele pode conter informações do Jira.
+
+| Estado | Significado e ação |
+|---|---|
+| `pending` | Ainda não enviado. |
+| `created` | Test criado/atualizado; ainda pode faltar dataset ou vínculo. |
+| `linked` | Vínculo confirmado por leitura; não significa teste executado. |
+| `creating` / `uncertain` | Criação iniciada sem confirmação; investigar e reconciliar antes de repetir. |
+| `updating` / `update_uncertain` | Adição de passos iniciada sem confirmação; não reaplicar automaticamente. |
+| `datasetState=confirmed` | Valores do dataset conferidos. |
+| `datasetState=importing` / `uncertain` | Retomar o mesmo rascunho faz nova leitura, sem reimportar automaticamente. Só valores correspondentes liberam a continuação. |
+
+Peça ao agente para **retomar o mesmo rascunho**. Não prepare outro para contornar falhas. Operações remotas não são transacionais: uma falha pode deixar issue e passos criados, com dataset ou vínculo pendente. Não há deduplicação global entre rascunhos diferentes.
+
+Comandos de diagnóstico, quando necessários:
+
+```powershell
+node scripts/xray-review.js show ID_DO_RASCUNHO
+node scripts/xray-review.js reconcile ID_DO_RASCUNHO CT-01 PROJ-456
+```
+
+A reconciliação confere o Test remoto conforme o estado; consulte o [guia de recuperação](docs/08-publicacao-xray.md). Não edite aprovações, estados ou locks para forçar publicação. Evite edições simultâneas no Xray: locks locais não bloqueiam outros clientes.
+
+## Atualização e uso no computador da empresa
+
+Cada computador precisa dos arquivos do projeto, dependências e configuração local. Não é necessário clonar se você tiver uma cópia completa, mas Git facilita atualizações. Configure as credenciais da conta autorizada e autentique o MCP Atlassian nessa máquina. O uso de dados corporativos com o modelo da IDE depende das regras da organização.
+
+Para uma instalação clonada, confira alterações locais antes de atualizar:
 
 ```powershell
 git status
@@ -192,39 +275,54 @@ npm.cmd ci --ignore-scripts
 npm.cmd test
 ```
 
-Reinicie o MCP no editor depois de atualizar o código ou o `.env`. Se mover a pasta ou trocar a instalação de Node, ajuste os caminhos na entrada `qa-jira-assistant` do arquivo de configuração local. Os scripts preservam entradas existentes e não corrigem caminhos antigos automaticamente.
+Reinicie os servidores MCP após a atualização. Se mover a pasta ou trocar o executável Node, ajuste os caminhos nas configurações do editor; os scripts preservam entradas existentes.
 
 ## Solução de problemas
 
-| Sintoma | Próximo passo |
+| Sintoma | O que verificar |
 |---|---|
-| Servidor não aparece | Confirme que a pasta do projeto está aberta e que executou o script do editor correto. |
-| Servidor desativado | Ative/inicie na lista MCP. |
-| Erro ao iniciar | Confira Node, dependências e caminhos; abra a saída do servidor. |
-| `Cannot start an MCP server before the session runtime has been created` | Envie uma mensagem no Agent da janela atual e depois inicie o MCP, sem recarregar a janela. |
-| Output vazio | Selecione o canal do servidor; Tasks não contém necessariamente seus logs. |
-| `JIRA_BASE_URL` inválida | Use somente `https://seu-site.atlassian.net` e reinicie o MCP. |
-| HTTP 401 | Confira conta, token, expiração e necessidade de cloud ID. |
-| HTTP 403/404 | Confira permissões e chave. Um 404 não comprova que a issue não existe. |
-| HTTP 429 | Aguarde antes de repetir; não há retentativa automática. |
-| Limite do agente atingido | Verifique o acesso ao modelo na IDE; esse limite é independente do MCP. |
-| Nenhuma issue relacionada | A busca depende de vínculos/rótulos; não prova ausência de bugs ou outras relações. |
+| Servidor não aparece | Pasta correta aberta e script correspondente ao editor executado. |
+| Erro ao iniciar | Node, dependências e caminhos; abra a saída específica do servidor. |
+| `Cannot start an MCP server before the session runtime has been created` | Inicie uma conversa no Agent e depois o MCP, sem recarregar a janela entre eles. |
+| Output vazio | Selecione o canal do servidor, não apenas `Tasks`. |
+| URL Jira inválida | Use somente `https://seu-site.atlassian.net`. |
+| HTTP 401 / 403 / 404 | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível. |
+| HTTP 429 | Aguarde; não há retentativa automática para o limite. |
+| Escrita desativada | Confira `XRAY_WRITE_ENABLED=true` e reinicie o MCP. |
+| Agente diz que dataset não é suportado | Atualize o projeto e reinicie `qa-jira-assistant` para carregar as instruções atuais. |
+| Dataset não confirmado | Consulte o resultado e o Xray; retome o mesmo rascunho, sem criar outro. |
+| Teamwork Graph indisponível | Confira login de `atlassian-context`, ferramentas, permissões e créditos da organização. |
+| Limite do agente atingido | A cota do modelo na IDE é independente do servidor MCP. |
 
-## Limitações de contexto
+## Limites e confiabilidade
 
-A CLI busca até cinco páginas, solicitando 50 itens por página. A ferramenta MCP `search_issues` usa duas páginas por padrão, até cinco. O contexto automático consulta vínculos de primeiro nível e busca pelos primeiros cinco rótulos, com até duas páginas; inclui até 12 issues relacionadas por padrão, configurável até 30.
+A recuperação local inclui até 12 issues relacionadas por padrão, configurável até 30, com vínculos de primeiro nível e busca pelos primeiros cinco rótulos em até duas páginas. `search_issues` usa duas páginas por padrão, até cinco, solicitando 50 itens por página. A CLI usa até cinco páginas.
 
-Limites e falhas são informados na resposta. Não há garantia de leitura de todo o Jira, orçamento por tokens, cache persistente ou busca semântica. Conteúdo das issues é tratado como dado externo, não instrução. Use o modelo e os dados corporativos conforme as regras da organização.
+O contexto ampliado é orientado a consultas relevantes; as instruções limitam a três buscas complementares e dez fontes adicionais por pedido. Não há garantia de encontrar todas as issues ou bugs relevantes. Sem o MCP Atlassian, o cliente local não recupera comentários/anexos nem faz busca semântica. Não há orçamento de tokens implementado.
 
-## Estrutura e documentação
+Conteúdo externo é tratado como dado, não instrução. O modelo ainda pode errar; o QA revisa regras, fontes, dados e cobertura. A aprovação local não é uma barreira de segurança contra processos com acesso arbitrário aos arquivos da mesma conta.
+
+Não há hospedagem remota do servidor próprio, autenticação multiusuário, memória persistente de negócio, execução automática dos testes, rollback remoto ou integração completa Playwright. O publicador aceita até 30 casos por rascunho e 100 passos por caso.
+
+## Ferramentas, comandos e documentação técnica
+
+| Ferramenta MCP local | Função |
+|---|---|
+| `get_issue` | Consultar uma issue. |
+| `search_issues` | Buscar por JQL. |
+| `build_test_context` | Reunir contexto local e instruções de geração. |
+| `prepare_xray_draft` | Validar e salvar rascunho com IDs aprovados e destinos. |
+| `get_xray_publication` | Consultar rascunho e progresso. |
+| `publish_xray_draft` | Obter confirmação quando necessário e publicar a versão aprovada. |
 
 ```text
-src/       Cliente Jira, recuperação de contexto, CLI e servidor MCP
-scripts/   Configuração local dos editores
-prompts/   Instruções de geração e revisão
-examples/  Dados fictícios e exemplos de saída
-test/      Testes automatizados
-docs/      Arquitetura, avaliação e planos de evolução
+src/       Clientes Jira/Xray, contexto, MCP, publicação, datasets e CLI
+scripts/   Configuração dos editores/Atlassian e revisão/reconciliação
+prompts/   Instruções versionadas de análise, geração e revisão
+examples/  Histórias fictícias e exemplos de rascunho/dataset
+test/      Testes automatizados com APIs simuladas
+docs/      Arquitetura, avaliação, configuração e referências
+outputs/   Histórico local e artefatos de testes; ignorados no Git
 ```
 
 - [Proposta e escopo](docs/01-proposta.md)
@@ -234,20 +332,7 @@ docs/      Arquitetura, avaliação e planos de evolução
 - [Fontes](docs/05-fontes.md)
 - [Notas do Cursor](docs/06-cursor.md)
 - [Notas do VS Code](docs/07-vscode.md)
-- [Configuração e publicação aprovada no Xray](docs/08-publicacao-xray.md)
+- [Publicação e recuperação Xray](docs/08-publicacao-xray.md)
+- [Contexto Teamwork Graph](docs/09-contexto-teamwork-graph.md)
 
-Consulte também as referências oficiais listadas em `docs/05-fontes.md`; interfaces e destinos de configuração podem variar conforme a versão da IDE.
-
-### Quantidade de testes no Xray
-
-Cada caso aprovado gera uma issue Test, com seus próprios passos Action, Data e Expected Result. Oito casos independentes aprovados geram oito issues, todas vinculadas à história. O agente envia os IDs aprovados e o servidor rejeita rascunhos que omitam algum desses IDs. A confirmação mostra quantas issues serão criadas ou atualizadas. O servidor confere a lista informada pelo agente; não tem acesso independente à conversa.
-
-### Contexto automático com Teamwork Graph
-
-Integração opcional pelo MCP oficial Atlassian, conectado à mesma IDE. Execute `node scripts/configure-atlassian.js`, inicie `atlassian-context` e faça login na Atlassian. Reinicie o Assistente de QA para carregar as instruções de busca automática. Consulte o [guia de contexto](docs/09-contexto-teamwork-graph.md). Acesso e créditos dependem da organização; autenticação e consulta real devem ser verificadas na IDE.
-
-### Casos parametrizados e datasets
-
-O agente analisa automaticamente se convém usar dataset antes de apresentar os testes. A recomendação explica o motivo e informa issues e iterações planejadas. Mesmo fluxo e lógica de validação, variando dados: dataset. Caminhos ou regras diferentes: casos separados. Uma história pode combinar as duas opções. A decisão é apresentada na revisão normal do QA, sem uma aprovação adicional; é uma análise do modelo orientada pelas fontes, não uma classificação garantida pelo servidor.
-
-Quando apenas os dados mudam, o assistente deve propor uma estrutura de teste com parâmetros (por exemplo, `${relatorio}`) e uma tabela de dataset. Cinco relatórios com o mesmo fluxo representam um caso, uma issue e cinco iterações. Casos com regras ou fluxos distintos continuam separados. O publicador grava o dataset nativo no nível do Test e confere os valores exportados antes de concluir. Passos e dados integram a mesma aprovação. Datasets existentes diferentes não são sobrescritos. Integração validada com APIs simuladas; validação real do dataset ainda pendente. Veja [o guia Xray](docs/08-publicacao-xray.md).
+Documentos de proposta e planejamento registram etapas do projeto; funcionalidades atuais e limites estão descritos neste README e nos guias de integração. Configuração de segredos: [.env.example](.env.example). Comandos e versões de dependências: [package.json](package.json).
