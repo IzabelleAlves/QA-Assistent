@@ -16,6 +16,20 @@ O servidor consulta o Jira e reúne contexto. O modelo fornecido pelo agente da 
 
 O identificador técnico permanece `qa-jira-assistant`, para compatibilidade com as integrações existentes. O nome do projeto é **Assistente de QA**.
 
+## Uso no dia a dia
+
+Depois da instalação e conexão MCP, basta conversar com o agente:
+
+> Gere os testes da SCRUM-5.
+
+> Inclua casos de senha com 7, 8 e 9 caracteres.
+
+> Aprovei o escopo. Quero usar o Test SCRUM-6, vinculado à SCRUM-5.
+
+As instruções são carregadas pelo servidor e enviadas ao cliente MCP na inicialização e junto do contexto de teste. Você não precisa lembrar nomes de arquivos ou ferramentas. O agente deve perguntar apenas pelas informações e decisões faltantes. A aplicação dessas instruções depende do cliente/modelo e deve ser verificada na primeira geração.
+
+Ao publicar, o assistente reutiliza a aprovação existente ou apresenta uma confirmação na IDE (clientes com formulário MCP). O terminal é alternativa apenas para clientes sem esse suporte. IDs e ferramentas são gerenciados pelo agente. Reinicie o MCP após atualizar o projeto.
+
 ## Recursos e estado atual
 
 - Consulta de histórias por chave e busca JQL paginada.
@@ -25,7 +39,9 @@ O identificador técnico permanece `qa-jira-assistant`, para compatibilidade com
 
 A consulta real e a geração de cenários pelo VS Code/Copilot foram confirmadas pela usuária. O Cursor reconheceu o servidor, mas a validação completa pelo chat foi interrompida pelo limite de uso da conta. As instruções foram atualizadas para o formato por passo; cada saída precisa ser revisada.
 
-**Ainda não implementado:** publicação no Jira/Xray após aprovação, geração e execução integradas de Playwright, busca semântica, comentários/anexos, hospedagem remota e autenticação multiusuário. O servidor atual é somente leitura.
+**Integração Xray preparada:** rascunho persistido, aprovação local por versão, criação de testes Manual e vínculo à história. Escrita desativada por padrão; validada com APIs simuladas, ainda sem publicação real. Veja o [guia Xray](docs/08-publicacao-xray.md).
+
+**Ainda não implementado:** geração e execução integradas de Playwright, busca semântica, comentários/anexos, hospedagem remota e autenticação multiusuário.
 
 ## 1. Pré-requisitos
 
@@ -140,11 +156,11 @@ Confira se houve chamada real da ferramenta e se o retorno corresponde à histó
 
 ## 8. Gerar e revisar testes
 
-Envie ao agente, referenciando o arquivo de instruções pelo recurso de anexar arquivos do editor se necessário:
+Envie ao agente:
 
-> Leia prompts/gerar-cenarios.md e siga suas instruções para gerar testes manuais de PROJ-123. Use build_test_context. Inclua Action, Data e Expected Result em cada passo, fontes, matriz de cobertura e lacunas. Não leia .env nem publique no Jira.
+> Gere os testes manuais da PROJ-123.
 
-O arquivo de instruções não é carregado automaticamente apenas por existir. Peça explicitamente sua leitura.
+O servidor carrega automaticamente `prompts/gerar-cenarios.md`. Esse arquivo é mantido no projeto como fonte de configuração; o usuário não precisa anexá-lo ao chat.
 
 Formato ilustrativo, a adaptar aos requisitos recuperados:
 
@@ -161,7 +177,9 @@ Pré-condições: formulário de cadastro aberto; e-mail de teste não cadastrad
 
 Peça ajustes no mesmo chat e confira as evidências. “Coberto” na matriz representa cobertura planejada pelos cenários, não teste executado ou aprovado.
 
-**Publicação no Xray:** prevista somente após aprovação explícita da versão final pelo QA. Ainda não há ferramenta de escrita; aprovar um rascunho atualmente não cria nenhum teste no Jira.
+**Publicação no Xray:** configure uma vez as variáveis `XRAY_*` e habilite a escrita conforme [este guia](docs/08-publicacao-xray.md). Depois peça no chat: “Publique os testes aprovados no SCRUM-6, vinculado à SCRUM-5”. O agente prepara o rascunho e a ferramenta solicita confirmação humana na IDE quando necessária. Mudanças de conteúdo/destino exigem nova revisão. Em clientes sem formulário MCP, há aprovação alternativa pelo terminal.
+
+Após a aprovação do escopo, o agente pergunta se pode publicar, se deve usar um Test existente (solicita a chave) ou criar um novo, e confirma a história de destino. A escolha é obrigatória por caso. No Test existente, os passos atuais são preservados e os novos acrescentados, com prévia na revisão; não há substituição automática. Casos independentes não são agrupados em uma única issue sem definição do QA.
 
 ## 9. Atualizar ou mover a instalação
 
@@ -216,6 +234,6 @@ docs/      Arquitetura, avaliação e planos de evolução
 - [Fontes](docs/05-fontes.md)
 - [Notas do Cursor](docs/06-cursor.md)
 - [Notas do VS Code](docs/07-vscode.md)
-- [Publicação aprovada no Xray — planejada](docs/08-publicacao-xray.md)
+- [Configuração e publicação aprovada no Xray](docs/08-publicacao-xray.md)
 
 Consulte também as referências oficiais listadas em `docs/05-fontes.md`; interfaces e destinos de configuração podem variar conforme a versão da IDE.

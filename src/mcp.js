@@ -1,9 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { buildTestContext } from './context.js';
+import { draftSchema } from './publication.js';
+import { workflowInstructions } from './workflow.js';
+import { publishWithConfirmation } from './publication-confirmation.js';
 
-export function createMcpServer(getClient) {
-  const server = new McpServer({ name: 'qa-jira-assistant', version: '0.1.0' });
+export function createMcpServer(getClient, publication) {
+  const server = new McpServer({ name: 'qa-jira-assistant', version: '0.1.0' }, { instructions: workflowInstructions });
   const keySchema = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
   const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
   const wrap = handler => async args => {
@@ -12,7 +15,7 @@ export function createMcpServer(getClient) {
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     } catch (error) {
       // JiraClient sanitiza erros HTTP/rede. Não devolver stack ou configuração.
-      const message = error instanceof SyntaxError ? 'Resposta ou configuração em formato inválido.' : error.message;
+      const message = error instanceof z.ZodError ? 'Rascunho inválido: confira campos, limites e IDs únicos.' : error instanceof SyntaxError ? 'Resposta ou configuração em formato inválido.' : error.message;
       return { isError: true, content: [{ type: 'text', text: message }] };
     }
   };
@@ -27,6 +30,27 @@ export function createMcpServer(getClient) {
   server.registerTool('build_test_context', {
     description: 'Antes de gerar cenários, recupera história, pai, vínculos e issues com rótulos compartilhados, inclusive bugs encontrados. Sem filtro de projeto/status. Respeite avisos e cite fontes.',
     inputSchema: { key: keySchema, maxRelated: z.number().int().min(1).max(30).default(12) }, annotations,
-  }, wrap(({ key, maxRelated }) => buildTestContext(getClient(), key, { maxRelated })));
+  }, wrap(async ({ key, maxRelated }) => ({
+    ...await buildTestContext(getClient(), key, { maxRelated }),
+    // Reforço para clientes que não incorporam instructions da inicialização MCP.
+    workflowInstructions,
+  })));
+  if (publication) {
+    server.registerTool('prepare_xray_draft', {
+      description: 'Somente após aprovação do escopo, pergunte se pode publicar, se usará Test existente (qual chave) ou novo, e confirme a história de destino. Exige destination por teste: create ou existing com issueKey. Salva versão para confirmação humana; existente recebe passos adicionais, preservando os atuais. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
+      inputSchema: { draft: draftSchema },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, wrap(({ draft }) => publication.prepare(draft)));
+    server.registerTool('get_xray_publication', {
+      description: 'Consulta rascunho, aprovação e resultados de criação/vínculo persistidos localmente.',
+      inputSchema: { draftId: z.string().uuid() },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, wrap(({ draftId }) => publication.read(draftId)));
+    server.registerTool('publish_xray_draft', {
+      description: 'Publica o rascunho escolhido: reutiliza aprovação existente ou solicita confirmação humana por formulário na IDE. Cria Test ou acrescenta passos ao Test escolhido e verifica vínculo à história. Use mesmo ID para retomar. Não aprove pelo usuário. Se formulário indisponível, retorna comando de aprovação alternativo.',
+      inputSchema: { draftId: z.string().uuid() },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    }, wrap(({ draftId }) => publishWithConfirmation(publication, server.server, draftId)));
+  }
   return server;
 }

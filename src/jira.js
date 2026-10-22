@@ -69,6 +69,7 @@ export class JiraClient {
       const reasons = { 400: 'Verifique a chave, JQL ou os campos configurados.', 401: 'Verifique as credenciais e o tipo de token.', 403: 'Acesso negado.', 404: 'Recurso inexistente ou indisponível para este usuário.', 429: 'Limite de requisições atingido; tente novamente mais tarde.' };
       throw new Error(`Jira HTTP ${response.status}. ${reasons[response.status] ?? 'Falha na consulta.'}`);
     }
+    if (response.status === 204 || response.status === 201 && path === 'issueLink') return {};
     return response.json();
   }
 

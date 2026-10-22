@@ -1,0 +1,216 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { PublicationService } from '../src/publication.js';
+import { XrayClient } from '../src/xray.js';
+import { JiraClient } from '../src/jira.js';
+
+const input = { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Cadastro válido', steps: [{ action: 'Enviar', data: 'Ana', expectedResult: 'Conta criada' }] }] };
+async function fixture() {
+  await mkdir('outputs/test-runs', { recursive: true });
+  const directory = await mkdtemp(join('outputs/test-runs', 'qa-xray-test-'));
+  const state = { creates: 0, links: 0, linked: false, failLink: false, uncertain: false, enabled: true };
+  const target = { jiraSite: 'https://example.atlassian.net', xraySite: 'https://xray.cloud.getxray.app', linkTypeId: '100', testRelation: 'outward', testRelationLabel: 'tests', extraFields: {} };
+  const jira = {
+    getIssue: async key => ({ key }),
+    request: async (path, body) => {
+      if (path === 'issueLinkType') return { issueLinkTypes: [{ id: '100', outward: 'tests', inward: 'is tested by' }] };
+      if (path === 'issueLink') {
+        state.links++;
+        assert.equal(body.inwardIssue.key, 'QA-2');
+        assert.equal(body.outwardIssue.key, 'QA-1');
+        if (state.failLink) throw new Error('503');
+        state.linked = true;
+        return {};
+      }
+      return { fields: { issuelinks: state.linked ? [{ type: { id: '100' }, outwardIssue: { key: 'QA-1' } }] : [] } };
+    },
+  };
+  const xray = { authenticate: async () => {}, createTest: async (fields, steps) => {
+    state.creates++;
+    assert.equal(fields.project.key, 'QA');
+    assert.deepEqual(steps, [{ action: 'Enviar', data: 'Ana', result: 'Conta criada' }]);
+    if (state.uncertain) throw new Error('timeout');
+    return { key: 'QA-2', issueId: '102', warnings: [] };
+  } };
+  const service = new PublicationService({ directory, getTarget: () => target, getJira: () => jira, getXray: () => xray, writesEnabled: () => state.enabled });
+  return { service, state, target, jira, xray };
+}
+
+test('rascunho sem aprovação ou escrita habilitada nunca cria teste', async () => {
+  const { service, state } = await fixture();
+  const r = await service.prepare(input);
+  await assert.rejects(service.publish(r.id), /aprovação/);
+  await service.approve(r.id, r.hash);
+  state.enabled = false;
+  await assert.rejects(service.publish(r.id), /desativada/);
+  assert.equal(state.creates, 0);
+});
+test('aprovação exata cria passos e vínculo; repetir não duplica', async () => {
+  const { service, state } = await fixture();
+  const r = await service.prepare(input);
+  await service.approve(r.id, r.hash);
+  assert.equal((await service.publish(r.id)).results[0].state, 'linked');
+  await service.publish(r.id);
+  assert.equal(state.creates, 1);
+  assert.equal(state.links, 1);
+});
+test('falha no vínculo retoma sem recriar', async () => {
+  const { service, state } = await fixture();
+  const r = await service.prepare(input);
+  await service.approve(r.id, r.hash);
+  state.failLink = true;
+  assert.equal((await service.publish(r.id)).results[0].state, 'created');
+  state.failLink = false;
+  assert.equal((await service.publish(r.id)).results[0].state, 'linked');
+  assert.equal(state.creates, 1);
+});
+test('timeout de criação bloqueia repetição automática', async () => {
+  const { service, state } = await fixture();
+  const r = await service.prepare(input);
+  await service.approve(r.id, r.hash);
+  state.uncertain = true;
+  assert.equal((await service.publish(r.id)).results[0].state, 'uncertain');
+  await assert.rejects(service.publish(r.id), /incerto/);
+  assert.equal(state.creates, 1);
+});
+test('mudança de destino e conteúdo invalidam aprovação', async () => {
+  const { service, state, target } = await fixture();
+  const r = await service.prepare(input);
+  await service.approve(r.id, r.hash);
+  target.linkTypeId = '999';
+  await assert.rejects(service.publish(r.id), /mudou/);
+  const stored = JSON.parse(await readFile(service.path(r.id), 'utf8'));
+  stored.draft.tests[0].title = 'Outro teste';
+  await writeFile(service.path(r.id), JSON.stringify(stored));
+  await assert.rejects(service.publish(r.id), /alterado/);
+  assert.equal(state.creates, 0);
+});
+test('IDs repetidos e travessia de diretório são rejeitados', async () => {
+  const { service } = await fixture();
+  await assert.rejects(service.prepare({ ...input, tests: [input.tests[0], input.tests[0]] }));
+  assert.throws(() => service.path('../.env'));
+});
+test('lock impede duas publicações simultâneas', async () => {
+  const { service } = await fixture();
+  const r = await service.prepare(input);
+  await service.locked(r.id, async () => {
+    await assert.rejects(service.publish(r.id), /lock|andamento/);
+  });
+});
+test('cliente Xray usa autenticação própria, variáveis GraphQL e erros sanitizados', async () => {
+  let calls = 0;
+  const xray = new XrayClient({ clientId: 'id', clientSecret: 'secret', fetchImpl: async (url, init) => {
+    calls++;
+    assert.equal(init.redirect, 'error');
+    if (url.endsWith('/authenticate')) return { ok: true, json: async () => 'jwt' };
+    assert.equal(init.headers.Authorization, 'Bearer jwt');
+    assert.equal(JSON.parse(init.body).variables.steps[0].result, 'OK');
+    return { ok: true, json: async () => ({ data: { createTest: { test: { issueId: '2', jira: { key: 'QA-2' } }, warnings: [] } } }) };
+  } });
+  assert.equal((await xray.createTest({ summary: 'test' }, [{ action: 'A', data: '', result: 'OK' }])).key, 'QA-2');
+  assert.equal(calls, 2);
+  assert.throws(() => new XrayClient({ baseUrl: 'https://evil.example', clientId: 'id', clientSecret: 'secret' }));
+  const bad = new XrayClient({ clientId: 'id', clientSecret: 'secret', fetchImpl: async () => ({ ok: false, status: 401 }) });
+  await assert.rejects(bad.authenticate(), e => /401/.test(e.message) && !/secret/.test(e.message));
+});
+test('Jira aceita resposta vazia de criação de vínculo', async () => {
+  const jira = new JiraClient({ baseUrl: 'https://example.atlassian.net', email: 'fake', token: 'fake', fetchImpl: async () => ({ ok: true, status: 201, json: async () => { throw new Error('empty'); } }) });
+  assert.deepEqual(await jira.request('issueLink', { type: { id: '100' } }), {});
+});
+
+test('reconciliação verifica marcador e passos antes de retomar vínculo', async () => {
+  const { service, state, jira, xray } = await fixture();
+  const r = await service.prepare(input);
+  await service.approve(r.id, r.hash);
+  state.uncertain = true;
+  const pending = await service.publish(r.id);
+  const original = jira.request;
+  jira.request = async (path, body) => path.includes('fields=labels') ? { id: '102', fields: { summary: input.tests[0].title, project: { key: 'QA' }, labels: [pending.results[0].marker] } } : original(path, body);
+  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'Enviar', data: 'Ana', result: 'Outro' }] });
+  await assert.rejects(service.reconcile(r.id, 'CT-1', 'QA-2'), /Passos/);
+  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'Enviar', data: 'Ana', result: 'Conta criada' }] });
+  await service.reconcile(r.id, 'CT-1', 'QA-2');
+  assert.equal((await service.publish(r.id)).results[0].state, 'linked');
+  assert.equal(state.creates, 1);
+});
+
+test('GraphQL com erro parcial não é tratado como criação confirmada', async () => {
+  const xray = new XrayClient({ clientId: 'id', clientSecret: 'secret', fetchImpl: async url => ({ ok: true, json: async () => url.endsWith('authenticate') ? 'jwt' : { errors: [{ message: 'private' }], data: { createTest: null } } }) });
+  await assert.rejects(xray.createTest({}, []), e => /GraphQL/.test(e.message) && !e.message.includes('private'));
+});
+
+async function existingFixture() {
+  const f = await fixture();
+  const request = f.jira.request;
+  f.jira.request = async (path, body) => path.includes('fields=summary,project')
+    ? { id: '102', fields: { summary: 'Test existente', project: { key: 'QA' }, issuelinks: [] } }
+    : request(path, body);
+  f.remoteSteps = [{ action: 'Passo original', data: '', result: 'Original' }];
+  f.xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: structuredClone(f.remoteSteps) });
+  f.xray.addTestStep = async (id, step) => { assert.equal(id, '102'); f.remoteSteps.push(step); };
+  f.input = { ...input, tests: [{ ...input.tests[0], destination: { mode: 'existing', issueKey: 'QA-2' } }] };
+  return f;
+}
+
+test('destino explícito é obrigatório; não cria por padrão', async () => {
+  const { service } = await fixture();
+  const noChoice = structuredClone(input);
+  delete noChoice.tests[0].destination;
+  await assert.rejects(service.prepare(noChoice));
+});
+test('Test existente recebe passos preservando os atuais sem criar issue', async () => {
+  const f = await existingFixture();
+  const r = await f.service.prepare(f.input);
+  assert.equal(r.existing['CT-1'].steps.length, 1);
+  await assert.rejects(f.service.publish(r.id), /aprovação/);
+  assert.equal(f.remoteSteps.length, 1);
+  await f.service.approve(r.id, r.hash);
+  const result = await f.service.publish(r.id);
+  assert.equal(result.results[0].state, 'linked');
+  assert.equal(result.results[0].key, 'QA-2');
+  assert.equal(f.remoteSteps.length, 2);
+  assert.equal(f.remoteSteps[0].action, 'Passo original');
+  assert.equal(f.state.creates, 0);
+  await f.service.publish(r.id);
+  assert.equal(f.remoteSteps.length, 2);
+});
+test('mudança dos passos existentes após aprovação bloqueia atualização', async () => {
+  const f = await existingFixture();
+  const r = await f.service.prepare(f.input);
+  await f.service.approve(r.id, r.hash);
+  f.remoteSteps[0].action = 'Mudança externa';
+  await assert.rejects(f.service.publish(r.id), /mudaram/);
+  assert.equal(f.remoteSteps.length, 1);
+  assert.equal(f.state.creates, 0);
+});
+test('destino precisa ser Test Manual e não pode ser a própria história', async () => {
+  const f = await existingFixture();
+  f.xray.getTest = async () => ({ testType: { name: 'Generic' }, steps: [] });
+  await assert.rejects(f.service.prepare(f.input), /Manual/);
+  f.input.tests[0].destination.issueKey = 'QA-1';
+  await assert.rejects(f.service.prepare(f.input));
+});
+test('falha de vínculo após atualizar não adiciona passos novamente', async () => {
+  const f = await existingFixture();
+  const r = await f.service.prepare(f.input);
+  await f.service.approve(r.id, r.hash);
+  f.state.failLink = true;
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'created');
+  f.state.failLink = false;
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'linked');
+  assert.equal(f.remoteSteps.length, 2);
+  assert.equal(f.state.creates, 0);
+});
+test('timeout de adição bloqueia repetição e permite reconciliar resultado confirmado', async () => {
+  const f = await existingFixture();
+  const r = await f.service.prepare(f.input);
+  await f.service.approve(r.id, r.hash);
+  f.xray.addTestStep = async (id, step) => { f.remoteSteps.push(step); throw new Error('timeout'); };
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'update_uncertain');
+  await assert.rejects(f.service.publish(r.id), /incerto/);
+  await f.service.reconcile(r.id, 'CT-1', 'QA-2');
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'linked');
+  assert.equal(f.remoteSteps.length, 2);
+});
