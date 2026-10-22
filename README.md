@@ -248,4 +248,6 @@ Integração opcional pelo MCP oficial Atlassian, conectado à mesma IDE. Execut
 
 ### Casos parametrizados e datasets
 
+O agente analisa automaticamente se convém usar dataset antes de apresentar os testes. A recomendação explica o motivo e informa issues e iterações planejadas. Mesmo fluxo e lógica de validação, variando dados: dataset. Caminhos ou regras diferentes: casos separados. Uma história pode combinar as duas opções. A decisão é apresentada na revisão normal do QA, sem uma aprovação adicional; é uma análise do modelo orientada pelas fontes, não uma classificação garantida pelo servidor.
+
 Quando apenas os dados mudam, o assistente deve propor uma estrutura de teste com parâmetros (por exemplo, `${relatorio}`) e uma tabela de dataset. Cinco relatórios com o mesmo fluxo representam um caso, uma issue e cinco iterações. Casos com regras ou fluxos distintos continuam separados. O publicador grava o dataset nativo no nível do Test e confere os valores exportados antes de concluir. Passos e dados integram a mesma aprovação. Datasets existentes diferentes não são sobrescritos. Integração validada com APIs simuladas; validação real do dataset ainda pendente. Veja [o guia Xray](docs/08-publicacao-xray.md).
