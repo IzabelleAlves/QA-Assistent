@@ -245,3 +245,7 @@ Cada caso aprovado gera uma issue Test, com seus próprios passos Action, Data e
 ### Contexto automático com Teamwork Graph
 
 Integração opcional pelo MCP oficial Atlassian, conectado à mesma IDE. Execute `node scripts/configure-atlassian.js`, inicie `atlassian-context` e faça login na Atlassian. Reinicie o Assistente de QA para carregar as instruções de busca automática. Consulte o [guia de contexto](docs/09-contexto-teamwork-graph.md). Acesso e créditos dependem da organização; autenticação e consulta real devem ser verificadas na IDE.
+
+### Casos parametrizados e datasets
+
+Quando apenas os dados mudam, o assistente deve propor uma estrutura de teste com parâmetros (por exemplo, `${relatorio}`) e uma tabela de dataset. Cinco relatórios com o mesmo fluxo representam um caso, uma issue e cinco iterações. Casos com regras ou fluxos distintos continuam separados. A geração/revisão dessa estrutura está orientada no agente; a gravação de datasets nativos no Xray ainda não está implementada no publicador. Não publicar apenas os passos omitindo o dataset.
