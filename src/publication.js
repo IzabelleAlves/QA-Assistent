@@ -9,6 +9,7 @@ const text = z.string().trim().min(1).max(10000);
 export const draftSchema = z.object({
   storyKey: key,
   projectKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
+  approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).optional(),
   tests: z.array(z.object({
     id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/),
     destination: z.discriminatedUnion('mode', [
@@ -23,6 +24,7 @@ export const draftSchema = z.object({
     steps: z.array(z.object({ action: text, data: z.string().max(10000).default(''), expectedResult: text }).strict()).min(1).max(100),
   }).strict()).min(1).max(30),
 }).strict().refine(d => new Set(d.tests.map(t => t.id)).size === d.tests.length, 'IDs de testes devem ser únicos.')
+  .refine(d => !d.approvedTestIds || (new Set(d.approvedTestIds).size === d.approvedTestIds.length && d.approvedTestIds.length === d.tests.length && d.approvedTestIds.every(id => d.tests.some(t => t.id === id))), 'Cada teste aprovado deve corresponder a exatamente um item em tests, com o mesmo ID. Não agrupe casos em steps.')
   .refine(d => { const keys = d.tests.filter(t => t.destination.mode === 'existing').map(t => t.destination.issueKey); return new Set(keys).size === keys.length && !keys.includes(d.storyKey); }, 'Cada Test existente recebe um único caso; a história não pode ser usada como Test.');
 
 const canonical = value => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
@@ -68,8 +70,8 @@ export class PublicationService {
     try { return await action(); }
     finally { await lock.close(); await unlink(file); }
   }
-  async prepare(input) {
-    const draft = draftSchema.parse(input);
+  async prepare(input, approvedTestIds) {
+    const draft = draftSchema.parse(approvedTestIds ? { ...input, approvedTestIds } : input);
     const target = this.getTarget();
     const jira = this.getJira();
     await jira.getIssue(draft.storyKey);

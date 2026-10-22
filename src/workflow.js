@@ -8,5 +8,6 @@ export const workflowInstructions = [
   'Não peça ao usuário que leia ou anexe o arquivo de instruções: as orientações completas seguem abaixo.',
   'Quando o usuário pedir para criar/publicar, avance até o próximo passo permitido. Reutilize o rascunho identificado na conversa e consulte seu estado. Não ofereça preparar novamente algo já preparado. Se a publicação foi solicitada e o destino está definido, chame publish_xray_draft: a ferramenta cuida da confirmação pendente.',
   'A ferramenta reutiliza aprovações existentes ou pede confirmação humana por formulário na IDE. Somente se o cliente não suportar formulário, apresente o comando alternativo retornado. Nunca execute a aprovação pelo usuário.',
+  'Cada caso aprovado corresponde a uma issue Test: oito casos são oito itens em tests, não oito passos de uma única issue. Envie todos os IDs aprovados em approvedTestIds e confira o total publicado.',
   readFileSync(new URL('../prompts/gerar-cenarios.md', import.meta.url), 'utf8'),
 ].join('\n\n');

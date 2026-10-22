@@ -92,6 +92,54 @@ test('IDs repetidos e travessia de diretório são rejeitados', async () => {
   await assert.rejects(service.prepare({ ...input, tests: [input.tests[0], input.tests[0]] }));
   assert.throws(() => service.path('../.env'));
 });
+
+test('rejeita agrupamento ou omissão de casos declarados no escopo aprovado', async () => {
+  const { service, state } = await fixture();
+  const ids = Array.from({ length: 8 }, (_, i) => `CT-${i + 1}`);
+  await assert.rejects(service.prepare(input, ids), /Cada teste aprovado/);
+  await assert.rejects(service.prepare(input, ['CT-2']), /Cada teste aprovado/);
+  await assert.rejects(service.prepare(input, ['CT-1', 'CT-1']), /Cada teste aprovado/);
+  assert.equal(state.creates, 0);
+});
+
+test('oito casos aprovados criam oito issues distintas com passos próprios e vínculos sem duplicar na retomada', async () => {
+  const { service, jira, xray } = await fixture();
+  const tests = Array.from({ length: 8 }, (_, i) => ({
+    id: `CT-${i + 1}`, title: `Caso ${i + 1}`, destination: { mode: 'create' },
+    steps: [{ action: `Ação ${i + 1}`, data: `Dado ${i + 1}`, expectedResult: `Resultado ${i + 1}` }],
+  }));
+  const created = [];
+  const linked = new Set();
+  xray.createTest = async (fields, steps) => {
+    const index = created.length;
+    assert.equal(fields.summary, tests[index].title);
+    assert.deepEqual(steps, [{ action: tests[index].steps[0].action, data: tests[index].steps[0].data, result: tests[index].steps[0].expectedResult }]);
+    const item = { key: `QA-${index + 10}`, issueId: String(index + 110), warnings: [] };
+    created.push(item);
+    return item;
+  };
+  const originalRequest = jira.request;
+  jira.request = async (path, body) => {
+    if (path === 'issueLinkType') return originalRequest(path, body);
+    if (path === 'issueLink') {
+      assert.equal(body.outwardIssue.key, 'QA-1');
+      linked.add(body.inwardIssue.key);
+      return {};
+    }
+    const key = path.match(/^issue\/(QA-\d+)/)[1];
+    return { fields: { issuelinks: linked.has(key) ? [{ type: { id: '100' }, outwardIssue: { key: 'QA-1' } }] : [] } };
+  };
+  const r = await service.prepare({ ...input, tests }, tests.map(t => t.id));
+  assert.deepEqual(r.draft.approvedTestIds, tests.map(t => t.id));
+  await service.approve(r.id, r.hash);
+  const result = await service.publish(r.id);
+  assert.equal(result.results.length, 8);
+  assert.equal(new Set(result.results.map(t => t.key)).size, 8);
+  assert.ok(result.results.every(t => t.state === 'linked'));
+  assert.equal(linked.size, 8);
+  await service.publish(r.id);
+  assert.equal(created.length, 8);
+});
 test('lock impede duas publicações simultâneas', async () => {
   const { service } = await fixture();
   const r = await service.prepare(input);

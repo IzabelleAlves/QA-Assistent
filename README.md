@@ -237,3 +237,7 @@ docs/      Arquitetura, avaliação e planos de evolução
 - [Configuração e publicação aprovada no Xray](docs/08-publicacao-xray.md)
 
 Consulte também as referências oficiais listadas em `docs/05-fontes.md`; interfaces e destinos de configuração podem variar conforme a versão da IDE.
+
+### Quantidade de testes no Xray
+
+Cada caso aprovado gera uma issue Test, com seus próprios passos Action, Data e Expected Result. Oito casos aprovados geram oito issues, todas vinculadas à história. O agente envia os IDs aprovados e o servidor rejeita rascunhos que omitam algum desses IDs. A confirmação mostra quantas issues serão criadas ou atualizadas. O servidor confere a lista informada pelo agente; não tem acesso independente à conversa.

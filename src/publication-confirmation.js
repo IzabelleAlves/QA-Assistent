@@ -6,10 +6,12 @@ export async function publishWithConfirmation(publication, server, draftId) {
     if (!server.getClientCapabilities()?.elicitation?.form) {
       throw new Error(`Esta IDE não oferece confirmação MCP por formulário. Revise e aprove uma vez no terminal: node scripts/xray-review.js approve ${draftId}. Depois peça para publicar novamente.`);
     }
+    const newCount = record.draft.tests.filter(t => t.destination?.mode === 'create').length;
+    const existingCount = record.draft.tests.length - newCount;
     const review = { story: record.draft.storyKey, project: record.draft.projectKey, tests: record.draft.tests, existing: record.existing, target: record.target };
     const answer = await server.elicitInput({
       mode: 'form',
-      message: 'Publicar estes testes no Jira/Xray? Confira Action, Data e Expected Result e a história vinculada. Em Test existente, os passos atuais serão preservados e os novos acrescentados ao final.\n\n' + JSON.stringify(review, null, 2),
+      message: `Publicar ${record.draft.tests.length} testes: criar ${newCount} issues Test e atualizar ${existingCount} existentes, vinculadas à história ${record.draft.storyKey}? Cada caso corresponde a uma issue. Confira Action, Data e Expected Result. Em Test existente, os passos atuais serão preservados e os novos acrescentados ao final.\n\n` + JSON.stringify(review, null, 2),
       requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: 'Aprovo os passos e o destino e autorizo publicar', default: false } }, required: ['confirm'] },
     });
     if (answer.action !== 'accept' || answer.content?.confirm !== true) return { id: draftId, published: false, message: 'Publicação cancelada pelo usuário. Nenhuma escrita foi iniciada por esta chamada.' };
