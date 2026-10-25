@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import { buildTestContext } from '../src/context.js';
 
 const story = { key: 'QA-1', links: [{ key: 'OTHER-2' }], parent: null, labels: ['checkout'] };
+
+test('leituras concorrentes limitadas preservam ordem e isolam falhas', async () => {
+  let active = 0, peak = 0;
+  const keys = Array.from({ length: 9 }, (_, i) => `QA-${i + 2}`);
+  const client = { getIssue: async key => {
+    if (key === 'QA-1') return { ...story, labels: [], links: keys.map(key => ({ key })) };
+    active++; peak = Math.max(peak, active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    if (key === 'QA-4') throw new Error('403');
+    return { key };
+  } };
+  const result = await buildTestContext(client, 'QA-1');
+  assert.equal(peak, 4);
+  assert.equal(active, 0);
+  assert.deepEqual(result.related.map(r => r.issue.key), keys.filter(k => k !== 'QA-4'));
+  assert.match(result.warnings.join(' '), /QA-4/);
+});
 test('contexto reúne vínculos e busca entre projetos sem restringir bugs por status', async () => {
   const client = {
     getIssue: async key => key === 'QA-1' ? story : { key, type: 'Bug', status: 'Done' },

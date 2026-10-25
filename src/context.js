@@ -9,13 +9,19 @@ export async function buildTestContext(client, key, { maxRelated = 12 } = {}) {
   const queries = [];
   const seen = new Set([story.key]);
   const linkedKeys = [...new Set([story.parent, ...story.links.map(link => link.key)].filter(k => k && k !== story.key))];
-  for (const linkedKey of linkedKeys.slice(0, maxRelated)) {
-    try {
-      const issue = await client.getIssue(linkedKey);
-      related.push({ issue, reason: 'Pai ou vínculo explícito da história.' });
-      seen.add(issue.key);
-    } catch {
-      warnings.push(`Não foi possível consultar o vínculo ${linkedKey}; conteúdo não inferido.`);
+  const selectedKeys = linkedKeys.slice(0, maxRelated);
+  // Leituras independentes em lotes limitados; ordem e falhas individuais preservadas.
+  for (let offset = 0; offset < selectedKeys.length; offset += 4) {
+    const batch = selectedKeys.slice(offset, offset + 4);
+    const results = await Promise.allSettled(batch.map(linkedKey => client.getIssue(linkedKey)));
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      if (result.status === 'fulfilled') {
+        related.push({ issue: result.value, reason: 'Pai ou vínculo explícito da história.' });
+        seen.add(result.value.key);
+      } else {
+        warnings.push(`Não foi possível consultar o vínculo ${batch[i]}; conteúdo não inferido.`);
+      }
     }
   }
   if (linkedKeys.length > maxRelated) warnings.push('Há vínculos não consultados devido ao limite de contexto.');

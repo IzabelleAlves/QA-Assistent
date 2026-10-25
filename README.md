@@ -366,3 +366,7 @@ O projeto inclui `.github/copilot-instructions.md` para Copilot e `.cursor/rules
 ### Interface para o QA
 
 No uso cotidiano, as instruções orientam o agente a usar MCP sem executar comandos, ler saídas temporárias pelo terminal ou apresentar detalhes internos. A revisão de publicação apresenta conteúdo legível, sem JSON bruto. Instalação e manutenção técnica são fluxos separados. As confirmações e registros nativos do editor são controlados pela IDE; essas instruções não ocultam sua interface nem garantem obediência de todo modelo.
+
+### Desempenho
+
+A recuperação local consulta vínculos independentes em lotes de até quatro leituras simultâneas, preservando os limites e avisos por issue. As instruções orientam reaproveitar dados do pedido atual e evitar consultas duplicadas, releitura de documentação e buscas adicionais sem objetivo. Não há cache persistente; verificações de publicação continuam consultando o estado remoto. O tempo total também depende do modelo da IDE, rede, Jira/Xray e contexto Atlassian.
