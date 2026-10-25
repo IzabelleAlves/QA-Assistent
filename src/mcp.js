@@ -37,8 +37,8 @@ export function createMcpServer(getClient, publication) {
   })));
   if (publication) {
     server.registerTool('prepare_xray_draft', {
-      description: 'Somente após aprovação do escopo, pergunte se pode publicar, se usará Test existente (qual chave) ou novo, e confirme a história de destino. Exige destination por teste: create ou existing com issueKey. Salva versão para confirmação humana; existente recebe passos adicionais, preservando os atuais. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
-      inputSchema: { draft: draftSchema, approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).describe('Todos os IDs dos casos apresentados e aprovados no chat. Cada ID deve ter um item próprio em draft.tests. Oito casos independentes = oito Tests. Linhas de dataset são iterações de um caso e não recebem IDs separados.') },
+      description: 'Prepare somente os cenários selecionados pelo QA, após esclarecer dúvidas relevantes com as respostas do PO trazidas pelo usuário. Após aprovação do escopo selecionado, pergunte se pode publicar, se usará Test existente (qual chave) ou novo, e confirme a história de destino. Exige destination por teste: create ou existing com issueKey. Salva versão para confirmação humana; existente recebe passos adicionais, preservando os atuais. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
+      inputSchema: { draft: draftSchema, approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).describe('Exatamente os IDs dos casos atualmente selecionados e aprovados pelo QA. Pode ser um subconjunto dos propostos: se escolheu somente CT-02, envie apenas CT-02 e seu teste. Cada ID deve ter um item próprio em draft.tests. Oito casos independentes = oito Tests. Linhas de dataset são iterações de um caso e não recebem IDs separados.') },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, wrap(({ draft, approvedTestIds }) => publication.prepare(draft, approvedTestIds)));
     server.registerTool('get_xray_publication', {

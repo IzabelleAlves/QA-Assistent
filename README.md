@@ -174,6 +174,28 @@ O exemplo atual de `.env` habilita escrita com `true`; use `false` se quiser tra
 
 ## Uso no dia a dia
 
+### Clareza dos requisitos, respostas do PO e escolha dos cenários
+
+Antes de sugerir testes, o agente revisa descrição, critérios e contexto. Se encontrar ambiguidades relevantes, apresenta perguntas numeradas (DU-01, DU-02...), o trecho de origem e o impacto nos testes. Solicita que o QA esclareça esses pontos com o PO e traga as respostas no mesmo chat. Não contata o PO nem atualiza a história automaticamente.
+
+O QA pode responder pelos IDs ou em texto livre. O agente associa respostas às dúvidas, distingue pontos esclarecidos/parciais/pendentes e usa os esclarecimentos na geração. Registra a origem como informação do PO trazida pelo QA, sem alegar confirmação independente. Sem dúvidas relevantes, avança diretamente. Com pendências, só avança por pedido explícito do usuário e apenas nos casos que não dependem delas.
+
+Além do escopo da história, pode propor regressões de outras funcionalidades quando houver dependência, regra compartilhada ou bug relevante no contexto. Explica o motivo e cita a fonte; essas sugestões não viram critérios da história nem entram automaticamente na publicação.
+
+**Você escolhe o que publicar.** Se o agente sugerir três casos, pode pedir “crie somente CT-02” ou selecionar pelo título. O rascunho deve conter somente a seleção atual aprovada, preservando os IDs. O servidor rejeita divergências entre essa lista e os casos enviados. O agente informa a cobertura que ficou de fora, sem exigir a criação dos demais. É possível selecionar apenas algumas linhas de dataset, com nova revisão do conteúdo final.
+
+Exemplo de conversa:
+
+> Agente: DU-01 — “senha segura” não define tamanho mínimo. Confirme com o PO qual limite validar.
+>
+> QA: O PO confirmou mínimo de 8 caracteres.
+>
+> Agente: Sugiro CT-01 (cadastro válido), CT-02 (senha abaixo do mínimo) e REG-01 (regressão de autenticação, caso sustentada pelo contexto).
+>
+> QA: Quero publicar somente CT-02 como um novo Test, vinculado à história.
+
+A análise e a seleção em linguagem natural são orientadas pelas instruções do modelo; o servidor valida o rascunho recebido, não comprova sozinho a conversa com o PO. Esclarecimentos ficam na conversa e, quando aplicáveis, nas notas/fontes do rascunho; não há memória de análise compartilhada entre sessões. Se trocar de chat antes de preparar o rascunho, leve os esclarecimentos ou registre-os na fonte de requisitos.
+
 Você não precisa mencionar arquivos, ferramentas ou IDs internos. As instruções são enviadas na inicialização MCP e na resposta de contexto; sua aplicação depende do agente/modelo.
 
 > Gere os testes manuais da PROJ-123.
@@ -225,7 +247,7 @@ O publicador importa o dataset nativo no nível do Test e verifica os valores ex
 
 ### Aprovação e escrita
 
-A confirmação mostra casos, destinos, passos, dataset e iterações. Em clientes com formulário MCP, a aprovação ocorre na IDE. Uma aprovação válida da mesma versão é reaproveitada. Caso o cliente não suporte formulário, o agente fornece o comando alternativo preenchido:
+A confirmação mostra casos, destinos, passos, dataset e iterações. Em clientes com formulário MCP, a aprovação ocorre na IDE. Uma aprovação válida da mesma versão é reaproveitada. Se a sessão não suportar formulário, o agente informa a limitação e mantém o rascunho salvo, sem solicitar comandos ao QA. A CLI abaixo fica disponível somente para manutenção ou uso técnico explicitamente solicitado:
 
 ```powershell
 node scripts/xray-review.js approve ID_DO_RASCUNHO
@@ -336,3 +358,11 @@ outputs/   Histórico local e artefatos de testes; ignorados no Git
 - [Contexto Teamwork Graph](docs/09-contexto-teamwork-graph.md)
 
 Documentos de proposta e planejamento registram etapas do projeto; funcionalidades atuais e limites estão descritos neste README e nos guias de integração. Configuração de segredos: [.env.example](.env.example). Comandos e versões de dependências: [package.json](package.json).
+
+### Consulta automática na primeira mensagem
+
+O projeto inclui `.github/copilot-instructions.md` para Copilot e `.cursor/rules/qa-jira.mdc` para Cursor. Essas instruções direcionam pedidos como “gere testes da scrum-32” ao MCP Jira antes de qualquer busca no repositório. Mantenha essas pastas ao copiar o projeto. A aplicação depende do cliente/modelo e de as ferramentas estarem habilitadas. Uma falha de conexão deve ser informada, sem substituir a história por exemplos fictícios.
+
+### Interface para o QA
+
+No uso cotidiano, as instruções orientam o agente a usar MCP sem executar comandos, ler saídas temporárias pelo terminal ou apresentar detalhes internos. A revisão de publicação apresenta conteúdo legível, sem JSON bruto. Instalação e manutenção técnica são fluxos separados. As confirmações e registros nativos do editor são controlados pela IDE; essas instruções não ocultam sua interface nem garantem obediência de todo modelo.

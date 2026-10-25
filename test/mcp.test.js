@@ -22,7 +22,7 @@ for (const action of ['accept', 'decline', 'cancel', 'unchecked', 'approved', 'd
     client.setRequestHandler(ElicitRequestSchema, async request => {
       events.push('form');
       assert.match(request.params.message, /QA-1/);
-      assert.match(request.params.message, /expectedResult/);
+      assert.match(request.params.message, /Expected Result/);
       return { action: action === 'unchecked' ? 'accept' : action, content: { confirm: action === 'accept' } };
     });
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -103,6 +103,6 @@ test('MCP expõe preparação/publicação, mas nenhuma ferramenta de aprovaçã
     assert.equal(received.tests[0].steps[0].data, '');
     const denied = await client.callTool({ name: 'publish_xray_draft', arguments: { draftId: '123e4567-e89b-42d3-a456-426614174000' } });
     assert.equal(denied.isError, true);
-    assert.match(denied.content[0].text, /node scripts\/xray-review.js approve/);
+    assert.match(denied.content[0].text, /confirmação de publicação pela interface/);
   } finally { await client.close(); await server.close(); }
 });

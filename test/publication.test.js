@@ -186,6 +186,21 @@ test('IDs repetidos e travessia de diretório são rejeitados', async () => {
   assert.throws(() => service.path('../.env'));
 });
 
+test('seleção de um entre três cenários publica só o escolhido e rejeita extras', async () => {
+  const { service, state } = await fixture();
+  const proposed = [1, 2, 3].map(n => ({ ...input.tests[0], id: `CT-${n}`, title: `Caso ${n}` }));
+  await assert.rejects(service.prepare({ ...input, tests: proposed }, ['CT-2']), /Cada teste aprovado/);
+  const selected = { ...proposed[1], notes: 'Escopo da história. DU-01: esclarecimento do PO informado pelo QA: nome obrigatório.', sources: ['QA-1', 'DU-01: resposta trazida pelo QA no chat'] };
+  const r = await service.prepare({ ...input, tests: [selected] }, ['CT-2']);
+  assert.deepEqual(r.draft.approvedTestIds, ['CT-2']);
+  assert.equal(r.draft.tests[0].notes, selected.notes);
+  await service.approve(r.id, r.hash);
+  const result = await service.publish(r.id);
+  assert.deepEqual(result.results.map(t => t.id), ['CT-2']);
+  assert.equal(result.results[0].state, 'linked');
+  assert.equal(state.creates, 1);
+});
+
 test('rejeita agrupamento ou omissão de casos declarados no escopo aprovado', async () => {
   const { service, state } = await fixture();
   const ids = Array.from({ length: 8 }, (_, i) => `CT-${i + 1}`);
