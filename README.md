@@ -248,7 +248,7 @@ O publicador importa o dataset nativo no nível do Test e verifica os valores ex
 
 ### Aprovação e escrita
 
-A confirmação mostra casos, destinos, passos, dataset e iterações. Em clientes com formulário MCP, a aprovação ocorre na IDE. Uma aprovação válida da mesma versão é reaproveitada. Se a sessão não suportar formulário, o agente informa a limitação e mantém o rascunho salvo, sem solicitar comandos ao QA. A CLI abaixo fica disponível somente para manutenção ou uso técnico explicitamente solicitado:
+A confirmação na IDE é um resumo curto: história, quantos Tests serão criados ou atualizados, e uma linha por caso. Os passos completos ficam no chat, para o formulário permanecer clicável. Em clientes com formulário MCP, a aprovação ocorre na IDE ao escolher “Sim, publicar”. Uma aprovação válida da mesma versão é reaproveitada. Se a sessão não suportar formulário, o agente informa a limitação e mantém o rascunho salvo, sem solicitar comandos ao QA. A CLI abaixo fica disponível somente para manutenção ou uso técnico explicitamente solicitado:
 
 ```powershell
 node scripts/xray-review.js approve ID_DO_RASCUNHO

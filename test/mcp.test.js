@@ -22,8 +22,10 @@ for (const action of ['accept', 'decline', 'cancel', 'unchecked', 'approved', 'd
     client.setRequestHandler(ElicitRequestSchema, async request => {
       events.push('form');
       assert.match(request.params.message, /QA-1/);
-      assert.match(request.params.message, /Expected Result/);
-      return { action: action === 'unchecked' ? 'accept' : action, content: { confirm: action === 'accept' } };
+      assert.ok(request.params.message.length < 800);
+      assert.doesNotMatch(request.params.message, /Expected Result|Enviar/);
+      assert.deepEqual(request.params.requestedSchema.properties.confirm.enum, ['Sim, publicar', 'Não publicar']);
+      return { action: action === 'unchecked' ? 'accept' : action, content: { confirm: action === 'accept' ? 'Sim, publicar' : 'Não publicar' } };
     });
     const [a, b] = InMemoryTransport.createLinkedPair();
     try {
