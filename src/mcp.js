@@ -28,7 +28,7 @@ export function createMcpServer(getClient, publication) {
     inputSchema: { jql: z.string().min(1).max(4000), maxPages: z.number().int().min(1).max(5).default(2) }, annotations,
   }, wrap(({ jql, maxPages }) => getClient().search(jql, maxPages)));
   server.registerTool('build_test_context', {
-    description: 'Antes de gerar cenários, recupera história, pai, vínculos e issues com rótulos compartilhados, inclusive bugs encontrados. Sem filtro de projeto/status. Respeite avisos e cite fontes.',
+    description: 'Consulta exatamente a chave informada para criar testes. Se houver mais de um site configurado, lê o tipo nos dois em paralelo e segue só no site em que a chave existe. Se não for história (Story ou História), recusa na hora, sem baixar descrição, vínculos ou rótulos. Quando for história, devolve o levantamento de impacto nesse site: pai, vínculos e issues de rótulo compartilhado. Sem filtro de projeto/status nas issues relacionadas. Respeite avisos e cite fontes. Um 404 significa que a chave não está em nenhum site configurado; não procure outro ambiente.',
     inputSchema: { key: keySchema, maxRelated: z.number().int().min(1).max(30).default(12) }, annotations,
   }, wrap(async ({ key, maxRelated }) => ({
     ...await buildTestContext(getClient(), key, { maxRelated }),

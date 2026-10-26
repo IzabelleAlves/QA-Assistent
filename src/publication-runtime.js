@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { JiraClient } from './jira.js';
+import { JiraClient, jiraOptionsFromEnv } from './jira.js';
 import { XrayClient } from './xray.js';
 import { PublicationService, digest } from './publication.js';
 
@@ -7,7 +7,7 @@ export function publicationFromEnv(env = process.env) {
   return new PublicationService({
     directory: fileURLToPath(new URL('../outputs/xray-drafts/', import.meta.url)),
     writesEnabled: () => env.XRAY_WRITE_ENABLED === 'true',
-    getJira: () => new JiraClient({ baseUrl: env.JIRA_BASE_URL, email: env.JIRA_EMAIL, token: env.JIRA_API_TOKEN, cloudId: env.JIRA_CLOUD_ID }),
+    getJira: () => new JiraClient(jiraOptionsFromEnv(env)),
     getXray: () => new XrayClient({ baseUrl: env.XRAY_BASE_URL || undefined, clientId: env.XRAY_CLIENT_ID, clientSecret: env.XRAY_CLIENT_SECRET }),
     getTarget: () => {
       if (!/^\d+$/.test(env.XRAY_LINK_TYPE_ID ?? '')) throw new Error('Configure XRAY_LINK_TYPE_ID com o ID do vínculo de cobertura do Xray.');

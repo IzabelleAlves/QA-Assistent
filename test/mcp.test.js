@@ -39,7 +39,8 @@ test('cliente MCP lista ferramentas, consulta contexto e recebe erros estruturad
   const server = createMcpServer(() => ({
     getIssue: async key => {
       if (key === 'QA-404') throw new Error('Jira HTTP 404.');
-      return { key, description: 'Critério: cupom expirado deve ser rejeitado.', links: [], labels: [] };
+      if (key === 'QA-9') return { key, type: 'Tarefa', description: 'Ajustar campo.', links: [], labels: [] };
+      return { key, type: 'Story', description: 'Critério: cupom expirado deve ser rejeitado.', links: [], labels: [] };
     },
     search: async () => ({ issues: [], truncated: false }),
   }));
@@ -55,6 +56,11 @@ test('cliente MCP lista ferramentas, consulta contexto e recebe erros estruturad
     const result = await client.callTool({ name: 'build_test_context', arguments: { key: 'QA-1' } });
     assert.equal(JSON.parse(result.content[0].text).story.key, 'QA-1');
     assert.match(JSON.parse(result.content[0].text).workflowInstructions, /Não peça ao usuário que leia ou anexe/);
+    assert.match(JSON.parse(result.content[0].text).workflowInstructions, /somente histórias/);
+    assert.ok(JSON.parse(result.content[0].text).impact);
+    const refused = await client.callTool({ name: 'build_test_context', arguments: { key: 'QA-9' } });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /somente histórias/);
     assert.equal((await client.callTool({ name: 'get_issue', arguments: { key: 'QA-404' } })).isError, true);
     assert.equal((await client.callTool({ name: 'get_issue', arguments: { key: '../secret' } })).isError, true);
   } finally {

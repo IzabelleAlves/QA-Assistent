@@ -13,7 +13,7 @@ async function fixture() {
   const state = { creates: 0, links: 0, linked: false, failLink: false, uncertain: false, enabled: true };
   const target = { jiraSite: 'https://example.atlassian.net', xraySite: 'https://xray.cloud.getxray.app', linkTypeId: '100', testRelation: 'outward', testRelationLabel: 'tests', extraFields: {} };
   const jira = {
-    getIssue: async key => ({ key }),
+    getIssue: async key => ({ key, type: 'Story' }),
     request: async (path, body) => {
       if (path === 'issueLinkType') return { issueLinkTypes: [{ id: '100', outward: 'tests', inward: 'is tested by' }] };
       if (path === 'issueLink') {
@@ -37,6 +37,13 @@ async function fixture() {
   const service = new PublicationService({ directory, getTarget: () => target, getJira: () => jira, getXray: () => xray, writesEnabled: () => state.enabled });
   return { service, state, target, jira, xray };
 }
+
+test('rascunho recusa issue que não é história', async () => {
+  const { service, jira, state } = await fixture();
+  jira.getIssue = async key => ({ key, type: 'Bug' });
+  await assert.rejects(service.prepare(input), /somente histórias/);
+  assert.equal(state.creates, 0);
+});
 
 test('rascunho sem aprovação ou escrita habilitada nunca cria teste', async () => {
   const { service, state } = await fixture();

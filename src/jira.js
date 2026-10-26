@@ -13,6 +13,20 @@ export function adfToText(value) {
   return content + (['paragraph', 'heading', 'listItem', 'tableRow', 'codeBlock'].includes(value.type) ? '\n' : '');
 }
 
+const STORY_TYPES = new Set(['story', 'historia', 'user story', 'historia de usuario']);
+
+export function isStoryType(type) {
+  const normalized = String(type ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  return STORY_TYPES.has(normalized);
+}
+
+export function assertStoryIssue(issue) {
+  if (isStoryType(issue?.type)) return issue;
+  const shown = String(issue?.type ?? '').trim() || 'não identificado';
+  const key = issue?.key ?? 'a issue informada';
+  throw new Error(`Não é possível criar testes para ${key}: o tipo é "${shown}". Este assistente aceita somente histórias.`);
+}
+
 export function normalizeIssue(issue, siteUrl, acceptanceField) {
   const f = issue.fields ?? {};
   return {
@@ -35,27 +49,100 @@ export function normalizeIssue(issue, siteUrl, acceptanceField) {
   };
 }
 
+export function siteOrigin(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.atlassian.net') || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('JIRA_BASE_URL deve ser a origem HTTPS do site Jira Cloud, como https://seu-site.atlassian.net.');
+  }
+  return url.origin;
+}
+
+function siteOrigins(baseUrl, sites) {
+  const origins = [];
+  const raw = [baseUrl, ...(Array.isArray(sites) ? sites : String(sites ?? '').split(','))];
+  for (const item of raw) {
+    const trimmed = String(item ?? '').trim();
+    if (!trimmed) continue;
+    const origin = siteOrigin(trimmed);
+    if (!origins.includes(origin)) origins.push(origin);
+  }
+  if (!origins.length) throw new Error('Configure JIRA_BASE_URL, JIRA_EMAIL e JIRA_API_TOKEN no .env.');
+  return origins;
+}
+
+const hostList = sites => {
+  const hosts = sites.map(site => new URL(site).host);
+  return hosts.length === 1 ? hosts[0] : `${hosts.slice(0, -1).join(', ')} e ${hosts.at(-1)}`;
+};
+
+export function jiraOptionsFromEnv(env = process.env) {
+  return {
+    baseUrl: env.JIRA_BASE_URL, sites: env.JIRA_SITE_URLS, email: env.JIRA_EMAIL,
+    token: env.JIRA_API_TOKEN, acceptanceField: env.JIRA_ACCEPTANCE_FIELD, cloudId: env.JIRA_CLOUD_ID,
+  };
+}
+
 export class JiraClient {
-  constructor({ baseUrl, email, token, acceptanceField = '', cloudId = '', fetchImpl = fetch }) {
+  constructor({ baseUrl, sites, email, token, acceptanceField = '', cloudId = '', fetchImpl = fetch }) {
     if (!baseUrl || !email || !token) throw new Error('Configure JIRA_BASE_URL, JIRA_EMAIL e JIRA_API_TOKEN no .env.');
-    const url = new URL(baseUrl);
-    if (url.protocol !== 'https:' || !url.hostname.endsWith('.atlassian.net') || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash) {
-      throw new Error('JIRA_BASE_URL deve ser a origem HTTPS do site Jira Cloud, como https://seu-site.atlassian.net.');
-    }
+    this.sites = siteOrigins(baseUrl, sites);
     if (acceptanceField && !/^customfield_\d+$/.test(acceptanceField)) throw new Error('Campo de critérios inválido; use customfield_12345.');
     if (cloudId && !/^[a-f\d-]+$/i.test(cloudId)) throw new Error('JIRA_CLOUD_ID inválido.');
-    this.siteUrl = url.origin;
-    this.apiBase = cloudId ? `https://api.atlassian.com/ex/jira/${cloudId}` : url.origin;
+    if (cloudId && this.sites.length > 1) throw new Error('JIRA_CLOUD_ID vale para um único site. Com vários sites, deixe JIRA_CLOUD_ID vazio.');
+    this.siteUrl = this.sites[0];
+    this.apiBase = cloudId ? `https://api.atlassian.com/ex/jira/${cloudId}` : this.sites[0];
+    this.pinned = false;
     this.authorization = `Basic ${Buffer.from(`${email}:${token}`).toString('base64')}`;
     this.acceptanceField = acceptanceField;
     this.fields = [...BASE_FIELDS, ...(acceptanceField ? [acceptanceField] : [])];
     this.fetch = fetchImpl;
   }
 
-  async request(path, body) {
+  assertKey(key) {
+    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) throw new Error('Chave inválida; exemplo: QA-123.');
+  }
+
+  // Consulta os sites configurados em paralelo e permanece no único em que a chave existe.
+  async locate(key) {
+    this.assertKey(key);
+    if (this.pinned) return { key, type: this.activeType, site: this.siteUrl };
+    if (this.sites.length === 1) {
+      const issue = await this.request(`issue/${encodeURIComponent(key)}?fields=issuetype`);
+      this.pinned = true;
+      this.activeType = issue.fields?.issuetype?.name ?? null;
+      return { key: issue.key ?? key, type: this.activeType, site: this.siteUrl };
+    }
+    const results = await Promise.all(this.sites.map(async site => {
+      try {
+        const issue = await this.request(`issue/${encodeURIComponent(key)}?fields=issuetype`, undefined, site);
+        return { ok: true, site, key: issue.key ?? key, type: issue.fields?.issuetype?.name ?? null };
+      } catch (error) {
+        return { ok: false, site, error };
+      }
+    }));
+    const found = results.filter(result => result.ok);
+    if (found.length === 1) {
+      this.apiBase = found[0].site;
+      this.siteUrl = found[0].site;
+      this.pinned = true;
+      this.activeType = found[0].type;
+      return { key: found[0].key, type: found[0].type, site: found[0].site };
+    }
+    if (found.length > 1) throw new Error(`A chave ${key} existe em mais de um site: ${hostList(found.map(result => result.site))}. A consulta não escolhe entre eles.`);
+    const failure = results.find(result => !/HTTP 404/.test(result.error.message));
+    if (failure) throw new Error(`${failure.error.message} Site ${new URL(failure.site).host}.`);
+    throw new Error(`Jira HTTP 404. Recurso inexistente ou indisponível para este usuário nos sites ${hostList(this.sites)}.`);
+  }
+
+  async request(path, body, base) {
+    if (base === undefined && !this.pinned && this.sites.length > 1) {
+      const match = /^issue\/([A-Z][A-Z0-9_]*-\d+)/.exec(path);
+      if (match) await this.locate(match[1]);
+    }
+    const root = base ?? this.apiBase;
     let response;
     try {
-      response = await this.fetch(`${this.apiBase}/rest/api/3/${path}`, {
+      response = await this.fetch(`${root}/rest/api/3/${path}`, {
         method: body ? 'POST' : 'GET',
         headers: { Authorization: this.authorization, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -74,9 +161,16 @@ export class JiraClient {
   }
 
   async getIssue(key) {
-    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) throw new Error('Chave inválida; exemplo: QA-123.');
+    this.assertKey(key);
+    if (this.sites.length > 1 && !this.pinned) await this.locate(key);
     const issue = await this.request(`issue/${encodeURIComponent(key)}?fields=${this.fields.join(',')}`);
     return normalizeIssue(issue, this.siteUrl, this.acceptanceField);
+  }
+
+  // Leitura mínima para recusar bug, tarefa, épico e outros tipos antes da issue completa.
+  async getIssueType(key) {
+    const found = await this.locate(key);
+    return { key: found.key, type: found.type };
   }
 
   async search(jql, maxPages = 5) {

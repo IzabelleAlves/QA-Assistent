@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promis
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { datasetSchema, sameDataset, emptyDataset } from './dataset.js';
+import { assertStoryIssue } from './jira.js';
 
 const key = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
 const text = z.string().trim().min(1).max(10000);
@@ -80,7 +81,7 @@ export class PublicationService {
     const draft = draftSchema.parse(approvedTestIds ? { ...input, approvedTestIds } : input);
     const target = this.getTarget();
     const jira = this.getJira();
-    await jira.getIssue(draft.storyKey);
+    assertStoryIssue(await jira.getIssue(draft.storyKey));
     const existing = {};
     for (const t of draft.tests.filter(t => t.destination.mode === 'existing')) {
       const issue = await jira.request(`issue/${t.destination.issueKey}?fields=summary,project,issuelinks`);
@@ -150,7 +151,7 @@ export class PublicationService {
       if (digest(r.target) !== digest(this.getTarget())) throw new Error('Destino/configuração mudou. Prepare uma nova versão e aprove novamente.');
       if (r.results.some(t => ['creating', 'uncertain', 'updating', 'update_uncertain'].includes(t.state))) throw new Error('Operação anterior com resultado incerto. Consulte o Jira/Xray e reconcilie manualmente; não publique outro rascunho para repetir estes testes.');
       const jira = this.getJira();
-      await jira.getIssue(r.draft.storyKey);
+      assertStoryIssue(await jira.getIssue(r.draft.storyKey));
       const types = await jira.request('issueLinkType');
       const link = types.issueLinkTypes?.find(t => t.id === r.target.linkTypeId);
       if (!link || link[r.target.testRelation] !== r.target.testRelationLabel) throw new Error('Tipo/direção de vínculo não confere com a configuração aprovada.');

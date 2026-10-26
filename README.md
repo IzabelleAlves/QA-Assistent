@@ -85,7 +85,8 @@ JIRA_CLOUD_ID=
 
 | Variável | Como preencher |
 |---|---|
-| `JIRA_BASE_URL` | Somente a origem HTTPS, sem caminho de projeto, board ou issue. |
+| `JIRA_BASE_URL` | Somente a origem HTTPS, sem caminho de projeto, board ou issue. É o site padrão das buscas sem chave. |
+| `JIRA_SITE_URLS` | Opcional. Outras origens, separadas por vírgula. A chave é lida em todos os sites ao mesmo tempo e a consulta continua só naquele em que a issue existe. |
 | `JIRA_EMAIL` | Email da conta Atlassian. |
 | `JIRA_API_TOKEN` | Token de API dessa conta; não a senha. |
 | `JIRA_ACCEPTANCE_FIELD` | Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`. |
