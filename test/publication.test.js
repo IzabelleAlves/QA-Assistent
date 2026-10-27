@@ -6,7 +6,7 @@ import { PublicationService } from '../src/publication.js';
 import { XrayClient } from '../src/xray.js';
 import { JiraClient } from '../src/jira.js';
 
-const input = { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Cadastro válido', steps: [{ action: 'Enviar', data: 'Ana', expectedResult: 'Conta criada' }] }] };
+const input = { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Validar cadastro', steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', expectedResult: 'Conta criada' }] }] };
 async function fixture() {
   await mkdir('outputs/test-runs', { recursive: true });
   const directory = await mkdtemp(join('outputs/test-runs', 'qa-xray-test-'));
@@ -30,13 +30,26 @@ async function fixture() {
   const xray = { authenticate: async () => {}, createTest: async (fields, steps) => {
     state.creates++;
     assert.equal(fields.project.key, 'QA');
-    assert.deepEqual(steps, [{ action: 'Enviar', data: 'Ana', result: 'Conta criada' }]);
+    assert.deepEqual(fields.labels, ['AI']);
+    assert.match(fields.description, /Marcador: qa-draft-/);
+    assert.deepEqual(steps, [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Conta criada' }]);
     if (state.uncertain) throw new Error('timeout');
     return { key: 'QA-2', issueId: '102', warnings: [] };
   } };
   const service = new PublicationService({ directory, getTarget: () => target, getJira: () => jira, getXray: () => xray, writesEnabled: () => state.enabled });
   return { service, state, target, jira, xray };
 }
+
+test('rascunho recusa título e action fora do padrão', async () => {
+  const { service, state } = await fixture();
+  const badTitle = structuredClone(input);
+  badTitle.tests[0].title = 'Cadastro válido';
+  await assert.rejects(service.prepare(badTitle), /Validar/);
+  const badAction = structuredClone(input);
+  badAction.tests[0].steps[0].action = 'Enviar';
+  await assert.rejects(service.prepare(badAction), /O usuário/);
+  assert.equal(state.creates, 0);
+});
 
 test('rascunho recusa issue que não é história', async () => {
   const { service, jira, state } = await fixture();
@@ -56,7 +69,7 @@ test('rascunho sem aprovação ou escrita habilitada nunca cria teste', async ()
 });
 
 const datasetInput = () => ({ ...input, tests: [{ ...input.tests[0],
-  steps: [{ action: 'Abrir ${relatorio}', data: '', expectedResult: 'Tela carregada' }],
+  steps: [{ action: 'O usuário abre o relatório ${relatorio}', data: '', expectedResult: 'Tela carregada' }],
   dataset: { parameters: ['relatorio'], rows: ['Issue List', 'Hierarchical List', 'Test List', 'Requirement List', 'Custom API Object List'].map(v => [v]) },
 }] });
 
@@ -66,7 +79,8 @@ for (const mode of ['success', 'timeout-after-write', 'timeout-before-write', 'd
     let remote = null, imports = 0;
     xray.createTest = async (fields, steps) => {
       state.creates++;
-      assert.equal(steps[0].action, 'Abrir ${relatorio}');
+      assert.equal(steps[0].action, 'O usuário abre o relatório ${relatorio}');
+      assert.deepEqual(fields.labels, ['AI']);
       return { key: 'QA-2', issueId: '102' };
     };
     xray.getDataset = async () => remote;
@@ -182,7 +196,7 @@ test('mudança de destino e conteúdo invalidam aprovação', async () => {
   target.linkTypeId = '999';
   await assert.rejects(service.publish(r.id), /mudou/);
   const stored = JSON.parse(await readFile(service.path(r.id), 'utf8'));
-  stored.draft.tests[0].title = 'Outro teste';
+  stored.draft.tests[0].title = 'Validar outro cadastro';
   await writeFile(service.path(r.id), JSON.stringify(stored));
   await assert.rejects(service.publish(r.id), /alterado/);
   assert.equal(state.creates, 0);
@@ -195,7 +209,7 @@ test('IDs repetidos e travessia de diretório são rejeitados', async () => {
 
 test('seleção de um entre três cenários publica só o escolhido e rejeita extras', async () => {
   const { service, state } = await fixture();
-  const proposed = [1, 2, 3].map(n => ({ ...input.tests[0], id: `CT-${n}`, title: `Caso ${n}` }));
+  const proposed = [1, 2, 3].map(n => ({ ...input.tests[0], id: `CT-${n}`, title: `Validar caso ${n}` }));
   await assert.rejects(service.prepare({ ...input, tests: proposed }, ['CT-2']), /Cada teste aprovado/);
   const selected = { ...proposed[1], notes: 'Escopo da história. DU-01: esclarecimento do PO informado pelo QA: nome obrigatório.', sources: ['QA-1', 'DU-01: resposta trazida pelo QA no chat'] };
   const r = await service.prepare({ ...input, tests: [selected] }, ['CT-2']);
@@ -220,14 +234,15 @@ test('rejeita agrupamento ou omissão de casos declarados no escopo aprovado', a
 test('oito casos aprovados criam oito issues distintas com passos próprios e vínculos sem duplicar na retomada', async () => {
   const { service, jira, xray } = await fixture();
   const tests = Array.from({ length: 8 }, (_, i) => ({
-    id: `CT-${i + 1}`, title: `Caso ${i + 1}`, destination: { mode: 'create' },
-    steps: [{ action: `Ação ${i + 1}`, data: `Dado ${i + 1}`, expectedResult: `Resultado ${i + 1}` }],
+    id: `CT-${i + 1}`, title: `Validar caso ${i + 1}`, destination: { mode: 'create' },
+    steps: [{ action: `O usuário executa a ação ${i + 1}`, data: `Dado ${i + 1}`, expectedResult: `Resultado ${i + 1}` }],
   }));
   const created = [];
   const linked = new Set();
   xray.createTest = async (fields, steps) => {
     const index = created.length;
     assert.equal(fields.summary, tests[index].title);
+    assert.deepEqual(fields.labels, ['AI']);
     assert.deepEqual(steps, [{ action: tests[index].steps[0].action, data: tests[index].steps[0].data, result: tests[index].steps[0].expectedResult }]);
     const item = { key: `QA-${index + 10}`, issueId: String(index + 110), warnings: [] };
     created.push(item);
@@ -290,10 +305,10 @@ test('reconciliação verifica marcador e passos antes de retomar vínculo', asy
   state.uncertain = true;
   const pending = await service.publish(r.id);
   const original = jira.request;
-  jira.request = async (path, body) => path.includes('fields=labels') ? { id: '102', fields: { summary: input.tests[0].title, project: { key: 'QA' }, labels: [pending.results[0].marker] } } : original(path, body);
-  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'Enviar', data: 'Ana', result: 'Outro' }] });
+  jira.request = async (path, body) => path.includes('fields=labels') ? { id: '102', fields: { summary: input.tests[0].title, project: { key: 'QA' }, labels: ['AI'], description: `Marcador: ${pending.results[0].marker}` } } : original(path, body);
+  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Outro' }] });
   await assert.rejects(service.reconcile(r.id, 'CT-1', 'QA-2'), /Passos/);
-  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'Enviar', data: 'Ana', result: 'Conta criada' }] });
+  xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Conta criada' }] });
   await service.reconcile(r.id, 'CT-1', 'QA-2');
   assert.equal((await service.publish(r.id)).results[0].state, 'linked');
   assert.equal(state.creates, 1);

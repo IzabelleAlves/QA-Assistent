@@ -105,7 +105,7 @@ test('MCP expõe preparação/publicação, mas nenhuma ferramenta de aprovaçã
     assert.equal(names.length, 6);
     assert.equal(names.some(n => n.includes('approve')), false);
     const result = await client.callTool({ name: 'prepare_xray_draft', arguments: { approvedTestIds: ['CT-1'], draft: {
-      storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Teste', steps: [{ action: 'Enviar', expectedResult: 'OK' }] }],
+      storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Validar teste', steps: [{ action: 'O usuário envia o formulário', expectedResult: 'OK' }] }],
     } } });
     assert.equal(result.isError, undefined);
     assert.equal(received.tests[0].steps[0].data, '');

@@ -4,10 +4,11 @@ import { mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promis
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { datasetSchema, sameDataset, emptyDataset } from './dataset.js';
-import { assertStoryIssue } from './jira.js';
+import { adfToText, assertStoryIssue } from './jira.js';
 
 const key = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
 const text = z.string().trim().min(1).max(10000);
+const actionText = text.refine(value => /^O usuário\s+\S/u.test(value), 'Cada Action deve começar com "O usuário".');
 export const draftSchema = z.object({
   storyKey: key,
   projectKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
@@ -18,13 +19,13 @@ export const draftSchema = z.object({
       z.object({ mode: z.literal('create') }).strict(),
       z.object({ mode: z.literal('existing'), issueKey: key }).strict(),
     ]),
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(200).refine(value => /^Validar\s+\S/u.test(value), 'O título deve começar com "Validar" seguido do nome da funcionalidade.'),
     preconditions: z.string().max(10000).default(''),
     notes: z.string().max(10000).default(''),
     criteria: z.array(text).max(50).default([]),
     sources: z.array(text).max(50).default([]),
     dataset: datasetSchema.optional(),
-    steps: z.array(z.object({ action: text, data: z.string().max(10000).default(''), expectedResult: text }).strict()).min(1).max(100),
+    steps: z.array(z.object({ action: actionText, data: z.string().max(10000).default(''), expectedResult: text }).strict()).min(1).max(100),
   }).strict()).min(1).max(30),
 }).strict().refine(d => d.tests.every(t => {
   const refs = t.steps.flatMap(s => [...[s.action, s.data, s.expectedResult].join('\n').matchAll(/\$\{([^}]+)\}/g)].map(m => m[1]));
@@ -131,9 +132,10 @@ export class PublicationService {
         return r;
       }
       if (!item || !['uncertain', 'creating'].includes(item.state)) throw new Error('O teste não tem criação pendente de reconciliação.');
-      const issue = await this.getJira().request(`issue/${issueKey}?fields=labels,summary,project`);
+      const issue = await this.getJira().request(`issue/${issueKey}?fields=labels,summary,project,description`);
       const expected = r.draft.tests[index];
-      if (!issue.fields?.labels?.includes(item.marker) || issue.fields.summary !== expected.title || issue.fields.project?.key !== r.draft.projectKey) throw new Error('Issue não corresponde ao marcador, título e projeto aprovados.');
+      const description = adfToText(issue.fields?.description);
+      if (!issue.fields?.labels?.includes('AI') || !description.includes(item.marker) || issue.fields.summary !== expected.title || issue.fields.project?.key !== r.draft.projectKey) throw new Error('Issue não corresponde à label AI, ao marcador, ao título e ao projeto aprovados.');
       const remote = await this.getXray().getTest(issue.id);
       const steps = remote.steps?.map(s => ({ action: s.action, data: s.data ?? '', result: s.result }));
       if (remote.testType?.name !== 'Manual' || digest(steps) !== digest(expected.steps.map(s => ({ action: s.action, data: s.data, result: s.expectedResult })))) throw new Error('Passos remotos não correspondem à versão aprovada.');
@@ -201,8 +203,8 @@ export class PublicationService {
             const created = await xray.createTest({
               ...r.target.extraFields,
               project: { key: r.draft.projectKey }, summary: t.title,
-              description: `História: ${r.draft.storyKey}\nID: ${t.id}\nPré-condições: ${t.preconditions}\nCritérios: ${t.criteria.join('; ')}\nFontes: ${t.sources.join('; ')}\nNotas: ${t.notes}`,
-              labels: [...(r.target.extraFields.labels ?? []), item.marker],
+              description: `História: ${r.draft.storyKey}\nID: ${t.id}\nMarcador: ${item.marker}\nPré-condições: ${t.preconditions}\nCritérios: ${t.criteria.join('; ')}\nFontes: ${t.sources.join('; ')}\nNotas: ${t.notes}`,
+              labels: ['AI'],
             }, t.steps.map(s => ({ action: s.action, data: s.data, result: s.expectedResult })));
             Object.assign(item, created, { state: 'created', url: `${r.target.jiraSite}/browse/${created.key}` });
             await this.save(r);

@@ -4,18 +4,18 @@
   "tests": [
     {
       "id": "CT-REL-01",
-      "title": "Selecionar 17 campos nos relatórios",
+      "title": "Validar seleção de 17 campos nos relatórios",
       "destination": {
         "mode": "create"
       },
       "steps": [
         {
-          "action": "Acessar a aba Fields do relatório ${relatorio}.",
+          "action": "O usuário acessa a aba Fields do relatório ${relatorio}.",
           "data": "",
           "expectedResult": "A tela de configuração é carregada."
         },
         {
-          "action": "Selecionar exatamente 17 campos disponíveis.",
+          "action": "O usuário seleciona exatamente 17 campos disponíveis.",
           "data": "",
           "expectedResult": "Os 17 campos são selecionados sem bloqueio de limite."
         }

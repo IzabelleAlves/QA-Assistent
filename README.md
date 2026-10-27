@@ -211,12 +211,12 @@ O fluxo é: recuperar contexto → propor organização e testes → revisar →
 
 ### Formato dos testes
 
-Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
+O título começa com “Validar” e o nome da funcionalidade, por exemplo “Validar cadastro”. Cada Action começa com “O usuário”. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
-| 1 | Preencher a senha no formulário de cadastro. | `A1bcdef` — 7 caracteres | Campo preenchido. |
-| 2 | Solicitar o cadastro com os demais campos válidos. | — | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
+| 1 | O usuário preenche a senha no formulário de cadastro. | `A1bcdef` — 7 caracteres | Campo preenchido. |
+| 2 | O usuário solicita o cadastro com os demais campos válidos. | — | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
 
 Pré-condições ficam fora dos passos. Cada caso tem fontes, critérios e resultados próprios. A matriz representa cobertura planejada, não testes executados ou garantia de qualidade.
 

@@ -2,7 +2,7 @@
 
 Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo escrito durante a preparação do projeto, não evidência de geração automática.
 
-## CT-001 — Aplicar cupom ativo de 10%
+## CT-001 — Validar aplicação de cupom ativo de 10%
 
 - Objetivo: verificar o desconto no subtotal dos produtos.
 - Tipo: positivo; técnica: partição de equivalência.
@@ -13,10 +13,10 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
-| 1 | Informar o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado. |
-| 2 | Solicitar a aplicação do cupom. | — | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
+| 1 | O usuário informa o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado. |
+| 2 | O usuário solicita a aplicação do cupom. | — | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
 
-## CT-002 — Rejeitar cupom expirado
+## CT-002 — Validar rejeição de cupom expirado
 
 - Tipo: negativo; técnica: partição de equivalência.
 - Fonte: DEMO-1, CA-2.
@@ -25,8 +25,8 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
-| 1 | Informar o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado. |
-| 2 | Solicitar a aplicação do cupom. | — | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
+| 1 | O usuário informa o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado. |
+| 2 | O usuário solicita a aplicação do cupom. | — | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
 
 ## Matriz preliminar
 
