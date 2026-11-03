@@ -29,4 +29,7 @@ function envForClient() {
 }
 
 const getClient = () => new JiraClient(jiraOptionsFromEnv(envForClient()));
-await createMcpServer(getClient, publicationFromEnv()).connect(new StdioServerTransport());
+// A publicação lê o .env a cada chamada. O objeto gravado na subida ficava
+// com o site antigo e a preparação respondia 404 mesmo com a história acessível.
+const liveEnv = new Proxy({}, { get: (_target, key) => envForClient()[key] });
+await createMcpServer(getClient, publicationFromEnv(liveEnv)).connect(new StdioServerTransport());
