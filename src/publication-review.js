@@ -11,7 +11,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Texto curto do formulário MCP. A revisão completa fica no chat; o card da IDE não rola nem recebe clique quando a mensagem é longa. */
 export function publicationConfirmationMessage(record) {
-  const { draft, target = {} } = record;
+  const { draft } = record;
   const tests = draft.tests ?? [];
   const creates = tests.filter(t => t.destination?.mode !== 'existing').length;
   const updates = tests.length - creates;
@@ -20,19 +20,17 @@ export function publicationConfirmationMessage(record) {
   if (creates) actions.push(`criar ${plural(creates, 'issue Test', 'issues Test')}`);
   if (updates) actions.push(`atualizar ${plural(updates, 'Test existente', 'Tests existentes')}`);
   const lines = [
-    `Publicar ${plural(tests.length, 'teste', 'testes')} na história ${draft.storyKey}?`,
-    `Projeto ${draft.projectKey}. ${actions.join(' e ') || 'Nenhum teste no rascunho.'} Iterações planejadas: ${iterations}.`,
+    `${actions.join(' e ') || 'Publicar'} na história ${draft.storyKey}?`,
+    `Projeto ${draft.projectKey}. ${plural(iterations, 'iteração', 'iterações')}.`,
+    '',
   ];
-  if (target.testRelationLabel) lines.push(`Relação com a história: ${target.testRelationLabel}.`);
-  lines.push('', 'Casos:');
-  for (const t of tests.slice(0, 8)) {
-    const title = String(t.title || 'sem título').replace(/\s+/g, ' ').slice(0, 72);
-    const dest = t.destination?.mode === 'existing' ? `acrescentar em ${t.destination.issueKey}` : 'criar Test';
-    const rows = t.dataset?.rows?.length;
-    lines.push(`• ${t.id || 'Teste'} — ${title} — ${dest} — ${plural(t.steps?.length ?? 0, 'passo', 'passos')}${rows ? ` — ${plural(rows, 'iteração', 'iterações')}` : ''}`);
+  for (const t of tests.slice(0, 12)) {
+    const title = String(t.title || 'sem título').replace(/\s+/g, ' ').slice(0, 80);
+    const dest = t.destination?.mode === 'existing' ? ` (${t.destination.issueKey})` : '';
+    lines.push(`${t.id || 'Teste'}  ${title}${dest}`);
   }
-  if (tests.length > 8) lines.push(`• e mais ${tests.length - 8} caso(s), já revisados no chat.`);
-  lines.push('', 'Escolha Sim, publicar para autorizar a escrita. Os passos completos estão no chat.');
+  if (tests.length > 12) lines.push(`e mais ${tests.length - 12}`);
+  lines.push('', 'Sim, publicar autoriza a escrita.');
   return lines.join('\n');
 }
 

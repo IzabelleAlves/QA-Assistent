@@ -39,6 +39,17 @@ const canonical = value => JSON.stringify(value, (_, v) => v && typeof v === 'ob
 export const digest = value => createHash('sha256').update(canonical(value)).digest('hex');
 const stepsOf = remote => (remote.steps ?? []).map(s => ({ action: s.action ?? '', data: s.data ?? '', result: s.result ?? '' }));
 const plannedSteps = t => t.steps.map(s => ({ action: s.action, data: s.data, result: s.expectedResult }));
+
+// A issue Test recebe o objetivo. Se houver pré-condição, a descrição informa qual é.
+export function testDescription(test) {
+  let objective = String(test.notes || '').trim().replace(/^objetivo:\s*/i, '');
+  const cut = objective.search(/\n\s*(prioridade|técnica|tecnica|origem|fontes|critérios|criterios)\s*:/i);
+  if (cut >= 0) objective = objective.slice(0, cut).trim();
+  const lines = [objective || test.title];
+  const precondition = String(test.preconditions || '').trim();
+  if (precondition) lines.push(`Observação: este teste precisa da pré-condição: ${precondition}`);
+  return lines.join('\n\n');
+}
 const recordHash = r => digest({ draft: r.draft, target: r.target, existing: r.existing ?? {} });
 
 export class PublicationService {
@@ -135,7 +146,7 @@ export class PublicationService {
       const issue = await this.getJira().request(`issue/${issueKey}?fields=labels,summary,project,description`);
       const expected = r.draft.tests[index];
       const description = adfToText(issue.fields?.description);
-      if (!issue.fields?.labels?.includes('AI') || !description.includes(item.marker) || issue.fields.summary !== expected.title || issue.fields.project?.key !== r.draft.projectKey) throw new Error('Issue não corresponde à label AI, ao marcador, ao título e ao projeto aprovados.');
+      if (!issue.fields?.labels?.includes('AI') || description.trim() !== testDescription(expected) || issue.fields.summary !== expected.title || issue.fields.project?.key !== r.draft.projectKey) throw new Error('Issue não corresponde à label AI, à descrição, ao título e ao projeto aprovados.');
       const remote = await this.getXray().getTest(issue.id);
       const steps = remote.steps?.map(s => ({ action: s.action, data: s.data ?? '', result: s.result }));
       if (remote.testType?.name !== 'Manual' || digest(steps) !== digest(expected.steps.map(s => ({ action: s.action, data: s.data, result: s.expectedResult })))) throw new Error('Passos remotos não correspondem à versão aprovada.');
@@ -203,7 +214,7 @@ export class PublicationService {
             const created = await xray.createTest({
               ...r.target.extraFields,
               project: { key: r.draft.projectKey }, summary: t.title,
-              description: `História: ${r.draft.storyKey}\nID: ${t.id}\nMarcador: ${item.marker}\nPré-condições: ${t.preconditions}\nCritérios: ${t.criteria.join('; ')}\nFontes: ${t.sources.join('; ')}\nNotas: ${t.notes}`,
+              description: testDescription(t),
               labels: ['AI'],
             }, t.steps.map(s => ({ action: s.action, data: s.data, result: s.expectedResult })));
             Object.assign(item, created, { state: 'created', url: `${r.target.jiraSite}/browse/${created.key}` });

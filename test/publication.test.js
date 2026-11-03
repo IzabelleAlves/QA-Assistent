@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PublicationService } from '../src/publication.js';
+import { PublicationService, testDescription } from '../src/publication.js';
 import { XrayClient } from '../src/xray.js';
 import { JiraClient } from '../src/jira.js';
 
-const input = { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Validar cadastro', steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', expectedResult: 'Conta criada' }] }] };
+const input = { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Validar cadastro', notes: 'Confirmar que o cadastro de Ana cria a conta.', preconditions: 'Usuário na tela de cadastro', criteria: ['CA-1'], sources: ['QA-1'], steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', expectedResult: 'Conta criada' }] }] };
 async function fixture() {
   await mkdir('outputs/test-runs', { recursive: true });
   const directory = await mkdtemp(join('outputs/test-runs', 'qa-xray-test-'));
@@ -31,7 +31,8 @@ async function fixture() {
     state.creates++;
     assert.equal(fields.project.key, 'QA');
     assert.deepEqual(fields.labels, ['AI']);
-    assert.match(fields.description, /Marcador: qa-draft-/);
+    state.description = fields.description;
+    assert.doesNotMatch(fields.description, /Marcador:|qa-draft-/);
     assert.deepEqual(steps, [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Conta criada' }]);
     if (state.uncertain) throw new Error('timeout');
     return { key: 'QA-2', issueId: '102', warnings: [] };
@@ -166,6 +167,9 @@ test('aprovação exata cria passos e vínculo; repetir não duplica', async () 
   const r = await service.prepare(input);
   await service.approve(r.id, r.hash);
   assert.equal((await service.publish(r.id)).results[0].state, 'linked');
+  assert.match(state.description, /Confirmar que o cadastro de Ana cria a conta\./);
+  assert.match(state.description, /Observação: este teste precisa da pré-condição: Usuário na tela de cadastro/);
+  assert.doesNotMatch(state.description, /CA-1/);
   await service.publish(r.id);
   assert.equal(state.creates, 1);
   assert.equal(state.links, 1);
@@ -303,9 +307,9 @@ test('reconciliação verifica marcador e passos antes de retomar vínculo', asy
   const r = await service.prepare(input);
   await service.approve(r.id, r.hash);
   state.uncertain = true;
-  const pending = await service.publish(r.id);
+  await service.publish(r.id);
   const original = jira.request;
-  jira.request = async (path, body) => path.includes('fields=labels') ? { id: '102', fields: { summary: input.tests[0].title, project: { key: 'QA' }, labels: ['AI'], description: `Marcador: ${pending.results[0].marker}` } } : original(path, body);
+  jira.request = async (path, body) => path.includes('fields=labels') ? { id: '102', fields: { summary: input.tests[0].title, project: { key: 'QA' }, labels: ['AI'], description: testDescription(input.tests[0]) } } : original(path, body);
   xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Outro' }] });
   await assert.rejects(service.reconcile(r.id, 'CT-1', 'QA-2'), /Passos/);
   xray.getTest = async () => ({ testType: { name: 'Manual' }, steps: [{ action: 'O usuário envia o cadastro', data: 'Ana', result: 'Conta criada' }] });

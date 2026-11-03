@@ -24,10 +24,8 @@ test('formulário de publicação resume casos e omite passos, notas e dataset',
     target: { testRelationLabel: 'tests' },
   });
   assert.match(message, /QA-1/);
-  assert.match(message, /QA-9/);
-  assert.match(message, /CT-1/);
-  assert.match(message, /CT-8/);
-  assert.match(message, /e mais 2 caso/);
-  assert.doesNotMatch(message, /CT-9|Ação secreta|dado secreto|resultado secreto|nota longa|Lista secreta/);
-  assert.ok(message.length < 1200);
+  assert.match(message, /CT-1 {2}Caso 1 \(QA-9\)/);
+  assert.match(message, /CT-10 {2}Caso 10/);
+  assert.doesNotMatch(message, /Ação secreta|dado secreto|resultado secreto|nota longa|Lista secreta|tests|passo/);
+  assert.ok(message.length < 900);
 });
