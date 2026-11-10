@@ -14,11 +14,13 @@ Os testes seguem **Action, Data e Expected Result por passo**. O agente também 
 | Geração de testes | Propõe IDs, títulos, objetivos, prioridades justificadas, técnicas, pré-condições, passos, critérios, fontes e matriz de cobertura. |
 | Análise de datasets | Recomenda parametrização ou casos separados, explica a decisão e informa issues e iterações planejadas. |
 | Revisão | Aceita ajustes no chat e prepara uma versão persistida para aprovação humana. |
-| Publicação Xray | Cria Tests Manual ou acrescenta passos a Tests existentes escolhidos pelo QA e verifica o vínculo à história. |
+| Publicação Xray | Cria Tests Manual, reaproveita a mesma issue Test por vínculo direto ou acrescenta passos por pedido explícito; verifica o vínculo à história. |
+| Reaproveitamento literal | Preserva chave, título, conteúdo e vínculos originais do Test; apresenta as histórias de origem e o destino. |
+| Análise crítica | Compara o teste solicitado com a história e explica incompatibilidades ou lacunas antes de preparar/publicar. |
 | Dataset nativo | Importa linhas no nível do Test e confere os valores por exportação. |
 | Retomada | Registra o progresso por caso para retomar vínculos pendentes e impedir repetição automática de operações incertas. |
 
-**Estado de validação:** consulta, geração e publicação de testes foram confirmadas pela usuária no ambiente real. Datasets foram validados com APIs simuladas; a primeira publicação real de dataset ainda precisa ser conferida. A conexão Teamwork Graph está preparada, mas depende de login e validação na IDE. Isso não equivale a certificação de compatibilidade com toda versão de editor ou ambiente corporativo.
+**Estado de validação:** consulta, geração e publicação de testes foram confirmadas pela usuária no ambiente real. Datasets e o modo de reaproveitamento por vínculo direto foram validados com APIs simuladas; a publicação real desses fluxos ainda precisa ser conferida. As regras de análise crítica e apresentação são instruções ao modelo, não garantias de julgamento correto. A conexão Teamwork Graph está preparada, mas depende de login e validação na IDE. Isso não equivale a certificação de compatibilidade com toda versão de editor ou ambiente corporativo.
 
 ## Arquitetura e integrações
 
@@ -61,7 +63,7 @@ npm.cmd test
 npm.cmd run demo
 ```
 
-Não há URL pública de repositório definida neste guia. Também é possível copiar os arquivos do projeto, preservando `package-lock.json`, `src`, `scripts`, `prompts`, `examples` e `.env.example`. Instale as dependências na nova máquina. Não transfira credenciais, `node_modules` ou configurações MCP com caminhos da máquina anterior.
+Não há URL pública de repositório definida neste guia. Também é possível copiar os arquivos do projeto, preservando `package-lock.json`, `src`, `scripts`, `prompts`, `examples`, `.env.example`, `AGENTS.md`, `.github/copilot-instructions.md` e `.cursor/rules/qa-jira.mdc`. Instale as dependências na nova máquina. Não transfira credenciais, `node_modules` ou configurações MCP com caminhos da máquina anterior.
 
 Em terminais que não sejam PowerShell, use `npm` e adapte os comandos de cópia. Os testes usam serviços simulados; a demo usa uma história fictícia e não chama IA nem comprova conexão com Jira.
 
@@ -136,6 +138,10 @@ O script adiciona `atlassian-context` aos dois editores usando o endpoint oficia
 
 As instruções orientam o agente a procurar contexto relacionado automaticamente e citar suas fontes. O acesso depende das permissões, fontes conectadas e políticas da organização. Sem essa conexão, o assistente continua usando a recuperação local, informando a limitação.
 
+Para verificar o Graph, peça no chat: “Consulte o Teamwork Graph da história PROJ-123 usando getTeamworkGraphContext, mostre relações e fontes, sem publicar nem alterar arquivos.” Confira uma chamada real dessa ferramenta e sua resposta sem erro; uma resposta válida sem relações confirma acesso, mas não contexto relacionado. Apenas build_test_context consulta o Jira por vínculos/rótulos e não comprova uso do Graph. Encontrar uma sessão de autenticação também não comprova que o servidor iniciou. A consulta real ao Graph ainda não foi confirmada neste projeto.
+
+No VS Code foi observado o erro “Cannot start an MCP server before the session runtime has been created. Send a message first.” Nesse caso, envie uma mensagem no chat Agent, aguarde a resposta e tente iniciar atlassian-context na mesma sessão. Essa orientação trata esse erro específico; não comprova solução de outras falhas nem autenticação bem-sucedida.
+
 Não se trata de memória permanente nem de leitura de todas as issues. Confira no histórico do chat se houve consulta ao MCP Atlassian. Veja o [guia Teamwork Graph](docs/09-contexto-teamwork-graph.md) e a [configuração oficial Atlassian](https://support.atlassian.com/atlassian-ai-gateway/docs/get-started-with-the-atlassian-remote-mcp-server/).
 
 ## Configurar a publicação no Xray Cloud
@@ -175,6 +181,12 @@ O exemplo atual de `.env` habilita escrita com `true`; use `false` se quiser tra
 
 ## Uso no dia a dia
 
+### Uso de QA e manutenção do projeto
+
+Consultar histórias, gerar/revisar/corrigir cenários, reaproveitar, vincular e publicar testes são operações via MCP e chat. Não autorizam modificar código, testes do repositório, prompts, regras, documentação, dependências ou configurações. Alterações no projeto exigem pedido direto de funcionalidade ou ajuste no agente/código; uma autorização anterior não se estende automaticamente a pedidos posteriores de QA. Falhas de ferramentas devem ser informadas, sem manutenção automática. Diagnóstico não autoriza aplicar correções.
+
+A persistência interna de rascunhos, aprovações e estados pelo MCP continua permitida; o agente não deve editar esses registros manualmente. A regra está em AGENTS.md, nas instruções de Copilot/Cursor e no fluxo do MCP. Bloqueio técnico absoluto de edição depende das permissões do cliente.
+
 ### Clareza dos requisitos, respostas do PO e escolha dos cenários
 
 Antes de sugerir testes, o agente revisa descrição, critérios e contexto. Se encontrar ambiguidades relevantes, apresenta perguntas numeradas (DU-01, DU-02...), o trecho de origem e o impacto nos testes. Solicita que o QA esclareça esses pontos com o PO e traga as respostas no mesmo chat. Não contata o PO nem atualiza a história automaticamente.
@@ -182,6 +194,8 @@ Antes de sugerir testes, o agente revisa descrição, critérios e contexto. Se 
 O QA pode responder pelos IDs ou em texto livre. O agente associa respostas às dúvidas, distingue pontos esclarecidos/parciais/pendentes e usa os esclarecimentos na geração. Registra a origem como informação do PO trazida pelo QA, sem alegar confirmação independente. Sem dúvidas relevantes, avança diretamente. Com pendências, só avança por pedido explícito do usuário e apenas nos casos que não dependem delas.
 
 Além do escopo da história, pode propor regressões de outras funcionalidades quando houver dependência, regra compartilhada ou bug relevante no contexto. Explica o motivo e cita a fonte; essas sugestões não viram critérios da história nem entram automaticamente na publicação.
+
+O agente deve ser crítico mesmo quando o QA solicita um caso específico: comparar objetivo e resultados com o assunto, os critérios e o contexto confirmado da história. Se não houver relação demonstrada, explicar “A história X trata de A; o teste verifica B; não encontrei relação porque ...”, citando fontes. Não preparar, criar ou vincular esse caso enquanto a incompatibilidade não estiver esclarecida. Diferenciar falta de evidência de incompatibilidade e reconhecer regressões justificadas por dependência real; mesmo projeto ou tela não basta. Casos incompatíveis/pendentes ficam fora da cobertura e das contagens de publicação, com motivo visível. Não inventar requisitos ou passos para preencher lacunas.
 
 **Você escolhe o que publicar.** Se o agente sugerir três casos, pode pedir “crie somente CT-02” ou selecionar pelo título. O rascunho deve conter somente a seleção atual aprovada, preservando os IDs. O servidor rejeita divergências entre essa lista e os casos enviados. O agente informa a cobertura que ficou de fora, sem exigir a criação dos demais. É possível selecionar apenas algumas linhas de dataset, com nova revisão do conteúdo final.
 
@@ -205,18 +219,33 @@ Você não precisa mencionar arquivos, ferramentas ou IDs internos. As instruç�
 
 > Aprovei o escopo. Crie um Test para cada caso independente e vincule todos à PROJ-123.
 
-> Para o caso CT-01, use o Test existente PROJ-456. Crie novos Tests para os demais.
+> Reaproveite o Test PROJ-456 vinculando a mesma issue à PROJ-123. Preserve o vínculo à história original. Proponha separadamente os complementares necessários.
 
 O fluxo é: recuperar contexto → propor organização e testes → revisar → definir destino → confirmar publicação → retornar chaves e resultados por caso. Informações já fornecidas não devem ser perguntadas novamente.
 
+### Reaproveitar um Test existente
+
+“Reaproveite Test X na história Y” significa vincular literalmente a mesma issue X a Y, após avaliar a pertinência. Não significa usar como base, copiar, adaptar, renomear ou acrescentar passos. Chave, título, passos, dataset, metadados e vínculos anteriores são preservados. O agente consulta o conteúdo original com get_xray_test; a preparação registra passos, dataset e histórias vinculadas pelo tipo de cobertura configurado. Mudanças nos passos/dataset desde a revisão bloqueiam o vínculo até nova preparação.
+
+A apresentação deve sempre separar, inclusive com contagem zero:
+
+- **X testes devem ser criados:** detalhes e passos de cada novo caso; complementares identificam a lacuna que cobrem.
+- **X testes devem ser reaproveitados:** lista completa com chave/link do Test, título original, história(s) de origem com links, história alvo e motivo/cobertura. Em seguida, apresentar os passos originais e o dataset quando existir.
+
+Se houver várias histórias vinculadas, listar todas, sem inventar uma mãe única. Se a origem não puder ser identificada nos vínculos consultados, informar isso explicitamente. A revisão/confirmação não deve esconder ou truncar a lista de reaproveitados. Ao concluir, informar somente os vínculos efetivamente confirmados, mantendo as chaves e links de origem. Um conjunto misto mantém os destinos individuais: publicar todos não converte reaproveitados em novos Tests.
+
+O modo reuse aceita Test Manual acessível no mesmo site, inclusive de outro projeto. O projeto de destino informa onde criar os novos Tests. A ferramenta não comprova sozinha a equivalência semântica: essa avaliação depende do modelo e da revisão do QA.
+
 ### Formato dos testes
 
-O título começa com “Validar” e o nome da funcionalidade, por exemplo “Validar cadastro”. Cada Action começa com “O usuário”. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
+Para testes novos, o título começa com “Validar” e o nome da funcionalidade, por exemplo “Validar cadastro”. Cada Action nova começa com “O usuário”. Reaproveitados mantêm título e texto originais, mesmo que não sigam esses padrões. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
 | 1 | O usuário preenche a senha no formulário de cadastro. | `A1bcdef` — 7 caracteres | Campo preenchido. |
-| 2 | O usuário solicita o cadastro com os demais campos válidos. | — | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
+| 2 | O usuário solicita o cadastro com os demais campos válidos. |  | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
+
+Todos os testes apresentados ou revisados no chat, inclusive reaproveitados e existentes incompatíveis em análise, usam a tabela Step | Action | Data | Expected Result. Quando aplicável, o dataset aparece em tabela própria imediatamente após os passos. Data sem informação fica vazio, mantendo a coluna, sem hífens ou texto substituto; no rascunho, usa string vazia. Action e Expected Result continuam obrigatórios para novos passos. Não se inventam valores para completar testes sem requisitos suficientes.
 
 Pré-condições ficam fora dos passos. Cada caso tem fontes, critérios e resultados próprios. A matriz representa cobertura planejada, não testes executados ou garantia de qualidade.
 
@@ -248,7 +277,7 @@ O publicador importa o dataset nativo no nível do Test e verifica os valores ex
 
 ### Aprovação e escrita
 
-A confirmação na IDE é um resumo curto: história, quantos Tests serão criados ou atualizados, e uma linha por caso. Os passos completos ficam no chat, para o formulário permanecer clicável. Em clientes com formulário MCP, a aprovação ocorre na IDE ao escolher “Sim, publicar”. Uma aprovação válida da mesma versão é reaproveitada. Se a sessão não suportar formulário, o agente informa a limitação e mantém o rascunho salvo, sem solicitar comandos ao QA. A CLI abaixo fica disponível somente para manutenção ou uso técnico explicitamente solicitado:
+A confirmação na IDE mostra história, contagens de novos e reaproveitados (inclusive zero) e adições de passos quando solicitadas. A lista de reaproveitados permanece completa, com chave, título original, histórias de origem e destino. Os passos completos ficam no chat, para o formulário permanecer clicável. Em clientes com formulário MCP, a aprovação ocorre na IDE ao escolher “Sim, publicar”. Uma aprovação válida da mesma versão é reaproveitada. Se a sessão não suportar formulário, o agente informa a limitação e mantém o rascunho salvo, sem solicitar comandos ao QA. A CLI abaixo fica disponível somente para manutenção ou uso técnico explicitamente solicitado:
 
 ```powershell
 node scripts/xray-review.js approve ID_DO_RASCUNHO
@@ -256,7 +285,15 @@ node scripts/xray-review.js approve ID_DO_RASCUNHO
 
 A CLI exige revisão e confirmação pessoal em terminal interativo. O agente não deve responder pelo QA. Depois, peça a publicação no mesmo chat. Qualquer mudança no conteúdo ou destino exige nova aprovação.
 
-Para Test existente, os passos são **acrescentados**, preservando os anteriores e os metadados. Não há substituição automática. Um dataset existente diferente bloqueia a operação; não será sobrescrito. O servidor compara o estado observado na revisão antes de alterar os passos.
+Existem três destinos explícitos por caso:
+
+| Modo | Operação |
+|---|---|
+| create | Criar um novo Test com os passos aprovados. |
+| reuse + issueKey | Vincular a mesma issue existente à história alvo, sem alterar conteúdo. O rascunho tem steps vazio e nenhum dataset novo; os passos exibidos no chat não são enviados como adições. |
+| existing + issueKey | Acrescentar passos por pedido explícito, preservando os anteriores e os metadados. Não é reaproveitamento por vínculo e não substitui passos. |
+
+Na adição de passos, um dataset existente diferente bloqueia a operação; não será sobrescrito. O servidor compara o estado observado na revisão antes de alterar os passos. No reaproveitamento, verifica os passos e dataset existentes e cria/verifica apenas o vínculo. Retomar o mesmo rascunho não recria o Test nem repete um vínculo já confirmado.
 
 A lista de IDs aprovados deve corresponder aos itens do rascunho. Essa validação confere a lista enviada pelo agente; o servidor não lê a conversa para comprovar que o modelo incluiu todos os casos.
 
@@ -267,7 +304,7 @@ Rascunhos, aprovação e resultados ficam em `outputs/xray-drafts/`, fora do Git
 | Estado | Significado e ação |
 |---|---|
 | `pending` | Ainda não enviado. |
-| `created` | Test criado/atualizado; ainda pode faltar dataset ou vínculo. |
+| `created` | Test disponível (criado, atualizado ou selecionado para reaproveitamento); ainda pode faltar dataset ou vínculo. Não significa que uma issue nova foi criada no modo reuse. |
 | `linked` | Vínculo confirmado por leitura; não significa teste executado. |
 | `creating` / `uncertain` | Criação iniciada sem confirmação; investigar e reconciliar antes de repetir. |
 | `updating` / `update_uncertain` | Adição de passos iniciada sem confirmação; não reaplicar automaticamente. |
@@ -307,7 +344,7 @@ Reinicie os servidores MCP após a atualização. Se mover a pasta ou trocar o e
 | Servidor não aparece | Pasta correta aberta e script correspondente ao editor executado. |
 | Erro ao iniciar | Node, dependências e caminhos; abra a saída específica do servidor. |
 | `Cannot start an MCP server before the session runtime has been created` | Inicie uma conversa no Agent e depois o MCP, sem recarregar a janela entre eles. |
-| Output vazio | Selecione o canal do servidor, não apenas `Tasks`. |
+| Output vazio | Abra a saída específica do servidor. Terminal, Auth e MCP Gateway podem não conter a falha; no caso observado, o erro estava no log local agentHostMcpServer do VS Code. Não compartilhe tokens ou credenciais dos logs. |
 | URL Jira inválida | Use somente `https://seu-site.atlassian.net`. |
 | HTTP 401 / 403 / 404 | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível. |
 | HTTP 429 | Aguarde; não há retentativa automática para o limite. |
@@ -334,6 +371,7 @@ Não há hospedagem remota do servidor próprio, autenticação multiusuário, m
 | `get_issue` | Consultar uma issue. |
 | `search_issues` | Buscar por JQL. |
 | `build_test_context` | Reunir contexto local e instruções de geração. |
+| `get_xray_test` | Ler Test Manual, passos, dataset, título original e histórias vinculadas para avaliar reaproveitamento. |
 | `prepare_xray_draft` | Validar e salvar rascunho com IDs aprovados e destinos. |
 | `get_xray_publication` | Consultar rascunho e progresso. |
 | `publish_xray_draft` | Obter confirmação quando necessário e publicar a versão aprovada. |
