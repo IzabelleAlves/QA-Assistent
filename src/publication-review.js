@@ -3,8 +3,8 @@ const valueLines = (value, prefix = '') => {
   return [`${prefix}: ${String(value ?? '—')}`];
 };
 const steps = list => list.flatMap((s, i) => [
-  `Passo ${i + 1}`, `Action: ${s.action}`, `Data: ${s.data || '—'}`,
-  `Expected Result: ${s.expectedResult ?? s.result ?? '—'}`, '',
+  `Passo ${i + 1}`, `Action: ${s.action}`, `Data: ${s.data ?? ''}`,
+  `Expected Result: ${s.expectedResult ?? s.result ?? ''}`, '',
 ]);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

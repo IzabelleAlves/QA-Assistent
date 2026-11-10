@@ -14,7 +14,7 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
 | 1 | O usuário informa o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado. |
-| 2 | O usuário solicita a aplicação do cupom. | — | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
+| 2 | O usuário solicita a aplicação do cupom. |  | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
 
 ## CT-002 — Validar rejeição de cupom expirado
 
@@ -26,7 +26,7 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 | Step | Action | Data | Expected Result |
 |---|---|---|---|
 | 1 | O usuário informa o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado. |
-| 2 | O usuário solicita a aplicação do cupom. | — | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
+| 2 | O usuário solicita a aplicação do cupom. |  | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
 
 ## Matriz preliminar
 
