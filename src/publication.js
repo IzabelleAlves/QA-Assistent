@@ -18,22 +18,23 @@ export const draftSchema = z.object({
     destination: z.discriminatedUnion('mode', [
       z.object({ mode: z.literal('create') }).strict(),
       z.object({ mode: z.literal('existing'), issueKey: key }).strict(),
+      z.object({ mode: z.literal('reuse'), issueKey: key }).strict(),
     ]),
-    title: z.string().trim().min(1).max(200).refine(value => /^Validar\s+\S/u.test(value), 'O título deve começar com "Validar" seguido do nome da funcionalidade.'),
+    title: z.string().trim().min(1).max(200),
     preconditions: z.string().max(10000).default(''),
     notes: z.string().max(10000).default(''),
     criteria: z.array(text).max(50).default([]),
     sources: z.array(text).max(50).default([]),
     dataset: datasetSchema.optional(),
-    steps: z.array(z.object({ action: actionText, data: z.string().max(10000).default(''), expectedResult: text }).strict()).min(1).max(100),
+    steps: z.array(z.object({ action: actionText, data: z.string().max(10000).default(''), expectedResult: text }).strict()).max(100).default([]),
   }).strict()).min(1).max(30),
-}).strict().refine(d => d.tests.every(t => {
+}).strict().refine(d => d.tests.every(t => t.destination.mode === 'reuse' || /^Validar\s+\S/u.test(t.title)), 'O título deve começar com "Validar" seguido do nome da funcionalidade.').refine(d => d.tests.every(t => t.destination.mode === 'reuse' ? t.steps.length === 0 && !t.dataset : t.steps.length > 0), 'Reaproveitamento exige steps vazio e nenhum dataset novo; criar/adicionar exige passos.').refine(d => d.tests.every(t => {
   const refs = t.steps.flatMap(s => [...[s.action, s.data, s.expectedResult].join('\n').matchAll(/\$\{([^}]+)\}/g)].map(m => m[1]));
   return refs.every(p => t.dataset?.parameters.includes(p)) && (!t.dataset || t.dataset.parameters.every(p => refs.includes(p)));
 }), 'Parâmetros dos passos e colunas do dataset devem corresponder; informe todas as linhas.')
   .refine(d => new Set(d.tests.map(t => t.id)).size === d.tests.length, 'IDs de testes devem ser únicos.')
   .refine(d => !d.approvedTestIds || (new Set(d.approvedTestIds).size === d.approvedTestIds.length && d.approvedTestIds.length === d.tests.length && d.approvedTestIds.every(id => d.tests.some(t => t.id === id))), 'Cada teste aprovado deve corresponder a exatamente um item em tests, com o mesmo ID. Não agrupe casos em steps.')
-  .refine(d => { const keys = d.tests.filter(t => t.destination.mode === 'existing').map(t => t.destination.issueKey); return new Set(keys).size === keys.length && !keys.includes(d.storyKey); }, 'Cada Test existente recebe um único caso; a história não pode ser usada como Test.');
+  .refine(d => { const keys = d.tests.filter(t => t.destination.mode !== 'create').map(t => t.destination.issueKey); return new Set(keys).size === keys.length && !keys.includes(d.storyKey); }, 'Cada Test existente recebe um único caso; a história não pode ser usada como Test.');
 
 const canonical = value => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
 export const digest = value => createHash('sha256').update(canonical(value)).digest('hex');
@@ -95,12 +96,19 @@ export class PublicationService {
     const jira = this.getJira();
     assertStoryIssue(await jira.getIssue(draft.storyKey));
     const existing = {};
-    for (const t of draft.tests.filter(t => t.destination.mode === 'existing')) {
+    for (const t of draft.tests.filter(t => t.destination.mode !== 'create')) {
       const issue = await jira.request(`issue/${t.destination.issueKey}?fields=summary,project,issuelinks`);
-      if (issue.fields?.project?.key !== draft.projectKey) throw new Error('O Test existente deve pertencer ao projeto de destino informado.');
+      if (t.destination.mode !== 'reuse' && issue.fields?.project?.key !== draft.projectKey) throw new Error('O Test existente deve pertencer ao projeto de destino informado.');
       const remote = await this.getXray().getTest(issue.id);
       if (remote.testType?.name !== 'Manual') throw new Error('A issue de destino deve ser um Test Manual do Xray; não será convertida automaticamente.');
       existing[t.id] = { issueKey: t.destination.issueKey, issueId: issue.id, title: issue.fields.summary, steps: stepsOf(remote), policy: 'append', notice: 'Preservar passos atuais e adicionar os passos aprovados ao final. Resumo, descrição e demais metadados existentes não serão alterados.' };
+      if (t.destination.mode === 'reuse') {
+        t.title = issue.fields.summary;
+        existing[t.id].originStories = await this.originStories(issue, target);
+        existing[t.id].policy = 'link-only';
+        existing[t.id].notice = 'Reaproveitar apenas pelo vínculo; preservar passos, dataset e metadados.';
+        existing[t.id].dataset = await this.getXray().getDataset(t.destination.issueKey);
+      }
       if (t.dataset) {
         const current = await this.getXray().getDataset(t.destination.issueKey);
         if (!emptyDataset(current, t.dataset) && !sameDataset(current, t.dataset)) throw new Error('O Test já tem outro dataset. Não será sobrescrito: escolha um novo Test ou revise o destino.');
@@ -112,6 +120,27 @@ export class PublicationService {
     await mkdir(this.directory, { recursive: true });
     await this.save(record);
     return record;
+  }
+  async originStories(issue, target = this.getTarget()) {
+    const side = target.testRelation === 'outward' ? 'outwardIssue' : 'inwardIssue';
+    const keys = [...new Set((issue.fields.issuelinks ?? [])
+      .filter(link => link.type?.id === target.linkTypeId)
+      .map(link => link[side]?.key).filter(Boolean))];
+    const stories = [];
+    for (const key of keys) {
+      const linked = await this.getJira().getIssue(key);
+      if (['story', 'história'].includes(String(linked.type).toLowerCase())) {
+        stories.push({ key, title: linked.summary ?? '', url: target.jiraSite + '/browse/' + key });
+      }
+    }
+    return stories;
+  }
+  async inspectTest(issueKey) {
+    key.parse(issueKey);
+    const issue = await this.getJira().request(`issue/${issueKey}?fields=summary,project,description,issuelinks`);
+    const remote = await this.getXray().getTest(issue.id);
+    if (remote.testType?.name !== 'Manual') throw new Error('A issue deve ser um Test Manual do Xray.');
+    return { issueKey, url: this.getTarget().jiraSite + '/browse/' + issueKey, originStories: await this.originStories(issue), title: issue.fields.summary, description: adfToText(issue.fields.description), steps: stepsOf(remote), dataset: await this.getXray().getDataset(issueKey), links: issue.fields.issuelinks ?? [] };
   }
   // CLI interativa ou resposta humana a formulário MCP; sem ferramenta de autoaprovação.
   async approve(id, expectedHash, method = 'local-interactive-cli') {
@@ -174,6 +203,16 @@ export class PublicationService {
         const item = r.results[i];
         const t = r.draft.tests[i];
         if (item.state === 'linked') continue;
+        if (t.destination.mode === 'reuse') {
+          const before = r.existing[t.id];
+          const current = await xray.getTest(before.issueId);
+          if (current.testType?.name !== 'Manual' || digest(stepsOf(current)) !== digest(before.steps)
+            || !sameDataset(await xray.getDataset(before.issueKey), before.dataset)) {
+            throw new Error('O Test a reaproveitar mudou desde a revisão. Prepare uma nova versão antes de vincular.');
+          }
+          Object.assign(item, { state: 'created', key: before.issueKey, issueId: before.issueId, operation: 'reused', originStories: before.originStories ?? [], storyKey: r.draft.storyKey, url: `${r.target.jiraSite}/browse/${before.issueKey}` });
+          await this.save(r);
+        }
         if (item.state === 'pending' && t.destination.mode === 'existing') {
           const before = r.existing[t.id];
           // Serializa escrita no mesmo Test, mesmo entre rascunhos diferentes.
@@ -271,7 +310,7 @@ export class PublicationService {
           delete item.error;
         } catch {
           item.state = 'created';
-          item.error = 'Teste criado, vínculo não confirmado. Repetir publicação verifica o vínculo sem recriar o teste.';
+          item.error = 'Test disponível, vínculo não confirmado. Repetir publicação verifica o vínculo sem recriar o teste.';
         }
         await this.save(r);
         if (item.state !== 'linked') break;

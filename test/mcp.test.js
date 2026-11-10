@@ -80,7 +80,7 @@ test('servidor inicia por stdio e anuncia ferramentas sem consultar Jira', { tim
   });
   try {
     await client.connect(transport);
-    assert.equal((await client.listTools()).tools.length, 6);
+    assert.equal((await client.listTools()).tools.length, 7);
   } finally {
     await client.close();
     await transport.close();
@@ -102,7 +102,7 @@ test('MCP expõe preparação/publicação, mas nenhuma ferramenta de aprovaçã
     await server.connect(b);
     await client.connect(a);
     const names = (await client.listTools()).tools.map(t => t.name);
-    assert.equal(names.length, 6);
+    assert.equal(names.length, 7);
     assert.equal(names.some(n => n.includes('approve')), false);
     const result = await client.callTool({ name: 'prepare_xray_draft', arguments: { approvedTestIds: ['CT-1'], draft: {
       storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', destination: { mode: 'create' }, title: 'Validar teste', steps: [{ action: 'O usuário envia o formulário', expectedResult: 'OK' }] }],

@@ -24,8 +24,38 @@ test('formulário de publicação resume casos e omite passos, notas e dataset',
     target: { testRelationLabel: 'tests' },
   });
   assert.match(message, /QA-1/);
-  assert.match(message, /CT-1 {2}Caso 1 \(QA-9\)/);
-  assert.match(message, /CT-10 {2}Caso 10/);
-  assert.doesNotMatch(message, /Ação secreta|dado secreto|resultado secreto|nota longa|Lista secreta|tests|passo/);
+  assert.match(message, /QA-9 — Caso 1/);
+  assert.match(message, /CT-10 — Caso 10/);
+  assert.doesNotMatch(message, /Ação secreta|dado secreto|resultado secreto|nota longa|Lista secreta|tests/);
   assert.ok(message.length < 900);
+});
+
+test('revisão distingue reaproveitamento de criação e adição de passos', () => {
+  const record = {
+    draft: { storyKey: 'QA-1', projectKey: 'QA', tests: [{ id: 'CT-1', title: 'Validar relatório', destination: { mode: 'reuse', issueKey: 'QA-2' }, steps: [] }] },
+    existing: { 'CT-1': { title: 'Relatório original', steps: [], dataset: { parameters: ['nome'], rows: [['A'], ['B']] } } },
+  };
+  const message = publicationConfirmationMessage(record);
+  assert.match(message, /reaproveitar 1 Test existente \(somente vínculo\)/);
+  assert.match(message, /QA-2/);
+  assert.match(message, /2 iterações/);
+  assert.doesNotMatch(message, /criar|atualizar/);
+  const review = publicationReview(record);
+  assert.match(review, /sem alterar passos, dataset ou metadados/);
+  assert.match(review, /nome: B/);
+  assert.doesNotMatch(review, /Passos a publicar/);
+});
+
+test('lista completa mantém origem e chave de todos os reaproveitados sem truncamento', () => {
+  const tests = Array.from({ length: 14 }, (_, i) => ({ id: `CT-${i}`, title: 'Teste original', destination: { mode: 'reuse', issueKey: `QA-${i + 20}` }, steps: [] }));
+  const existing = Object.fromEntries(tests.map(t => [t.id, { title: t.title, steps: [], originStories: [{ key: 'QA-2' }, { key: 'QA-3' }] }]));
+  const record = { draft: { storyKey: 'QA-1', projectKey: 'QA', tests }, existing, target: { jiraSite: 'https://example.atlassian.net' } };
+  for (const text of [publicationReview(record), publicationConfirmationMessage(record)]) {
+    assert.match(text, /0 testes devem ser criados/);
+    assert.match(text, /14 testes devem ser reaproveitados/);
+    for (const t of tests) assert.ok(text.includes(`[${t.destination.issueKey}](https://example.atlassian.net/browse/${t.destination.issueKey})`));
+    assert.match(text, /\[QA-2\]\(https:\/\/example.atlassian.net\/browse\/QA-2\)/);
+    assert.match(text, /\[QA-3\]/);
+    assert.doesNotMatch(text, /e mais/);
+  }
 });

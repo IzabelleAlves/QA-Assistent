@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { buildTestContext } from './context.js';
+import { publicationSummary } from './publication-review.js';
 import { draftSchema } from './publication.js';
 import { workflowInstructions } from './workflow.js';
 import { publishWithConfirmation } from './publication-confirmation.js';
@@ -11,7 +12,8 @@ export function createMcpServer(getClient, publication) {
   const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
   const wrap = handler => async args => {
     try {
-      const data = await handler(args);
+      let data = await handler(args);
+      if (data?.draft?.tests) data = { ...data, publicationSummary: publicationSummary(data) };
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     } catch (error) {
       // JiraClient sanitiza erros HTTP/rede. Não devolver stack ou configuração.
@@ -36,8 +38,12 @@ export function createMcpServer(getClient, publication) {
     workflowInstructions,
   })));
   if (publication) {
+    server.registerTool('get_xray_test', {
+      description: 'Lê Test Manual existente, descrição/pré-condições, passos, dataset e vínculos para avaliar reaproveitamento. Retorna chave, título original e histórias de origem. Se o usuário indicar Test X para reaproveitar, consulte diretamente X e preserve essa chave no vínculo à história alvo. Reaproveitar nunca significa usar como base para criar outro Test.',
+      inputSchema: { key: keySchema }, annotations,
+    }, wrap(({ key }) => publication.inspectTest(key)));
     server.registerTool('prepare_xray_draft', {
-      description: 'Prepare somente os cenários selecionados pelo QA, após esclarecer dúvidas relevantes com as respostas do PO trazidas pelo usuário. Após aprovação do escopo selecionado, pergunte se pode publicar, se usará Test existente (qual chave) ou novo, e confirme a história de destino. Exige destination por teste: create ou existing com issueKey. O título começa com "Validar" e o nome da funcionalidade. Cada action começa com "O usuário". Na criação, a issue recebe a label AI. Salva versão para confirmação humana; existente recebe passos adicionais, preservando os atuais. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
+      description: 'Prepare somente os cenários selecionados pelo QA, após esclarecer dúvidas relevantes com as respostas do PO trazidas pelo usuário. Um pedido explícito de reaproveitar Test X na história Y já define destino e ação: use reuse com X e história Y, sem perguntar criar ou usar como base. Complementares necessários devem ser propostos separadamente. Sempre mostre contagens de novos e reaproveitados e lista completa dos reaproveitados com histórias de origem. Exige destination por teste: create, existing (adicionar passos) ou reuse com issueKey (somente vincular, steps vazio e sem dataset novo). Antes de criar, busque testes anteriores e confira candidatos com get_xray_test; reutilize os equivalentes selecionados. O título começa com "Validar" e o nome da funcionalidade. Cada action começa com "O usuário". Na criação, a issue recebe a label AI. Salva versão para confirmação humana; reuse apenas vincula a mesma issue e existing adiciona passos por solicitação explícita. Não escreve no Jira. Nunca escolha destino nem aprove pelo usuário.',
       inputSchema: { draft: draftSchema, approvedTestIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)).min(1).max(30).describe('Exatamente os IDs dos casos atualmente selecionados e aprovados pelo QA. Pode ser um subconjunto dos propostos: se escolheu somente CT-02, envie apenas CT-02 e seu teste. Cada ID deve ter um item próprio em draft.tests. Oito casos independentes = oito Tests. Linhas de dataset são iterações de um caso e não recebem IDs separados.') },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, wrap(({ draft, approvedTestIds }) => publication.prepare(draft, approvedTestIds)));
@@ -47,7 +53,7 @@ export function createMcpServer(getClient, publication) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     }, wrap(({ draftId }) => publication.read(draftId)));
     server.registerTool('publish_xray_draft', {
-      description: 'Publica o rascunho escolhido: reutiliza aprovação existente ou solicita confirmação humana por formulário na IDE. Cria Test ou acrescenta passos ao Test escolhido e verifica vínculo à história. Use mesmo ID para retomar. Não aprove pelo usuário. Se formulário indisponível, retorna comando de aprovação alternativo.',
+      description: 'Publica o rascunho escolhido: reutiliza aprovação existente ou solicita confirmação humana por formulário na IDE. Cria Test, acrescenta passos quando explicitamente solicitado, ou reaproveita Test com mode=reuse sem alterar conteúdo, e verifica vínculo à história. Use mesmo ID para retomar. Não aprove pelo usuário. Se formulário indisponível, retorna comando de aprovação alternativo.',
       inputSchema: { draftId: z.string().uuid() },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     }, wrap(({ draftId }) => publishWithConfirmation(publication, server.server, draftId)));

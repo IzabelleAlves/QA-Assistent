@@ -396,3 +396,111 @@ test('timeout de adição bloqueia repetição e permite reconciliar resultado c
   assert.equal((await f.service.publish(r.id)).results[0].state, 'linked');
   assert.equal(f.remoteSteps.length, 2);
 });
+
+async function reuseFixture() {
+  const f = await existingFixture();
+  f.input = structuredClone(f.input);
+  f.input.tests[0].destination.mode = 'reuse';
+  f.input.tests[0].steps = [];
+  f.dataset = { parameters: ['nome'], rows: [['Ana']] };
+  f.xray.getDataset = async () => structuredClone(f.dataset);
+  f.xray.addTestStep = async () => assert.fail('Reuso não adiciona passos');
+  f.xray.importDataset = async () => assert.fail('Reuso não importa dataset');
+  return f;
+}
+
+test('reaproveitamento apenas vincula Test existente e retoma sem criar ou alterar conteúdo', async () => {
+  const f = await reuseFixture();
+  const before = structuredClone(f.remoteSteps);
+  const r = await f.service.prepare(f.input);
+  assert.equal(r.existing['CT-1'].policy, 'link-only');
+  await assert.rejects(f.service.publish(r.id), /aprovação/);
+  await f.service.approve(r.id, r.hash);
+  f.state.failLink = true;
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'created');
+  f.state.failLink = false;
+  const result = await f.service.publish(r.id);
+  assert.equal(result.results[0].operation, 'reused');
+  assert.equal(result.results[0].key, 'QA-2');
+  assert.equal(result.results[0].state, 'linked');
+  await f.service.publish(r.id);
+  assert.equal(f.state.links, 2);
+  assert.equal(f.state.creates, 0);
+  assert.deepEqual(f.remoteSteps, before);
+});
+
+test('reaproveitamento reconhece vínculo existente sem nova escrita', async () => {
+  const f = await reuseFixture();
+  f.dataset = null;
+  f.state.linked = true;
+  const r = await f.service.prepare(f.input);
+  await f.service.approve(r.id, r.hash);
+  assert.equal((await f.service.publish(r.id)).results[0].state, 'linked');
+  assert.equal(f.state.links, 0);
+  assert.equal(f.state.creates, 0);
+});
+
+for (const field of ['steps', 'dataset']) {
+  test(`reaproveitamento bloqueia mudança remota em ${field}`, async () => {
+    const f = await reuseFixture();
+    const r = await f.service.prepare(f.input);
+    await f.service.approve(r.id, r.hash);
+    if (field === 'steps') f.remoteSteps[0].result = 'Alterado';
+    else f.dataset.rows[0][0] = 'Outro';
+    await assert.rejects(f.service.publish(r.id), /mudou/);
+    assert.equal(f.state.links, 0);
+    assert.equal(f.state.creates, 0);
+  });
+}
+
+test('reaproveitamento rejeita adições de passos e dataset', async () => {
+  const f = await reuseFixture();
+  f.input.tests[0].steps = input.tests[0].steps;
+  await assert.rejects(f.service.prepare(f.input), /Reaproveitamento/);
+  f.input.tests[0].steps = [];
+  f.input.tests[0].dataset = f.dataset;
+  await assert.rejects(f.service.prepare(f.input), /Reaproveitamento/);
+});
+
+test('consulta de candidato retorna conteúdo existente para avaliar equivalência', async () => {
+  const f = await reuseFixture();
+  const result = await f.service.inspectTest('QA-2');
+  assert.equal(result.issueKey, 'QA-2');
+  assert.deepEqual(result.steps, f.remoteSteps);
+  assert.deepEqual(result.dataset, f.dataset);
+  assert.equal(f.state.creates, 0);
+});
+
+test('reaproveitamento literal preserva chave, título e histórias anteriores com complemento novo', async () => {
+  const f = await reuseFixture();
+  let complementLinked = false;
+  f.xray.createTest = async () => { f.state.creates++; return { key: 'QA-11', issueId: '111' }; };
+  const originLinks = ['QA-9', 'QA-10'].map(key => ({ type: { id: '100' }, outwardIssue: { key } }));
+  const request = f.jira.request;
+  f.jira.request = async (path, body) => {
+    if (path === 'issueLink' && body.inwardIssue.key === 'QA-11') { complementLinked = true; return {}; }
+    if (path.startsWith('issue/QA-11?')) return { fields: { issuelinks: complementLinked ? [{ type: { id: '100' }, outwardIssue: { key: 'QA-1' } }] : [] } };
+    const result = await request(path, body);
+    if (result.fields) result.fields.issuelinks = [...originLinks, ...(result.fields.issuelinks ?? [])];
+    return result;
+  };
+  f.input.tests[0].title = 'Título antigo sem prefixo';
+  const candidate = await f.service.inspectTest('QA-2');
+  assert.deepEqual(candidate.originStories.map(s => s.key), ['QA-9', 'QA-10']);
+  f.input.tests.push({ ...structuredClone(input.tests[0]), id: 'CT-2' });
+  const r = await f.service.prepare(f.input);
+  assert.equal(r.draft.tests[0].title, 'Test existente');
+  assert.equal(r.draft.tests[0].destination.issueKey, 'QA-2');
+  assert.deepEqual(r.existing['CT-1'].originStories.map(s => s.key), ['QA-9', 'QA-10']);
+  await f.service.approve(r.id, r.hash);
+  const result = await f.service.publish(r.id);
+  assert.equal(f.state.creates, 1);
+  assert.equal(result.results[1].key, 'QA-11');
+  assert.equal(result.results[1].state, 'linked');
+  assert.equal(result.results[0].key, 'QA-2');
+  assert.equal(result.results[0].operation, 'reused');
+  assert.equal(result.results[0].state, 'linked');
+  assert.deepEqual(result.results[0].originStories.map(s => s.key), ['QA-9', 'QA-10']);
+  const links = (await f.jira.request('issue/QA-2?fields=issuelinks')).fields.issuelinks;
+  assert.deepEqual(links.map(l => l.outwardIssue.key), ['QA-9', 'QA-10', 'QA-1']);
+});

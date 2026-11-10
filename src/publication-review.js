@@ -13,23 +13,20 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export function publicationConfirmationMessage(record) {
   const { draft } = record;
   const tests = draft.tests ?? [];
-  const creates = tests.filter(t => t.destination?.mode !== 'existing').length;
-  const updates = tests.length - creates;
-  const iterations = tests.reduce((sum, t) => sum + (t.dataset?.rows?.length ?? 1), 0);
+  const creates = tests.filter(t => !t.destination || t.destination.mode === 'create').length;
+  const updates = tests.filter(t => t.destination?.mode === 'existing').length;
+  const reuses = tests.filter(t => t.destination?.mode === 'reuse').length;
+  const iterations = tests.reduce((sum, t) => sum + ((t.destination?.mode === 'reuse' ? record.existing?.[t.id]?.dataset : t.dataset)?.rows?.length ?? 1), 0);
   const actions = [];
   if (creates) actions.push(`criar ${plural(creates, 'issue Test', 'issues Test')}`);
   if (updates) actions.push(`atualizar ${plural(updates, 'Test existente', 'Tests existentes')}`);
+  if (reuses) actions.push(`reaproveitar ${plural(reuses, 'Test existente', 'Tests existentes')} (somente vínculo)`);
   const lines = [
     `${actions.join(' e ') || 'Publicar'} na história ${draft.storyKey}?`,
     `Projeto ${draft.projectKey}. ${plural(iterations, 'iteração', 'iterações')}.`,
     '',
   ];
-  for (const t of tests.slice(0, 12)) {
-    const title = String(t.title || 'sem título').replace(/\s+/g, ' ').slice(0, 80);
-    const dest = t.destination?.mode === 'existing' ? ` (${t.destination.issueKey})` : '';
-    lines.push(`${t.id || 'Teste'}  ${title}${dest}`);
-  }
-  if (tests.length > 12) lines.push(`e mais ${tests.length - 12}`);
+  lines.push(publicationSummary(record).text);
   lines.push('', 'Sim, publicar autoriza a escrita.');
   return lines.join('\n');
 }
@@ -38,21 +35,46 @@ export function publicationReview(record) {
   const { draft, target = {}, existing = {} } = record;
   const lines = [`História: ${draft.storyKey}`, `Projeto: ${draft.projectKey}`,
     `Jira: ${target.jiraSite ?? 'não informado'}`, `Xray: ${target.xraySite ?? 'não informado'}`,
-    `Relação do teste com a história: ${target.testRelationLabel ?? 'não informada'}`, ''];
+    `Relação do teste com a história: ${target.testRelationLabel ?? 'não informada'}`, '', publicationSummary(record).text, ''];
   for (const t of draft.tests) {
     const before = existing[t.id];
     lines.push(`${t.id ?? 'Teste'} — ${t.title ?? ''}`,
-      t.destination?.mode === 'existing' ? `Adicionar passos ao Test ${t.destination.issueKey}. Os passos atuais serão preservados.` : 'Criar uma nova issue Test.',
+      t.destination?.mode === 'reuse' ? `Reaproveitar Test ${t.destination.issueKey}: somente vínculo, sem alterar passos, dataset ou metadados.` : t.destination?.mode === 'existing' ? `Adicionar passos ao Test ${t.destination.issueKey}. Os passos atuais serão preservados.` : 'Criar uma nova issue Test.',
       `Pré-condições: ${t.preconditions || '—'}`, `Notas: ${t.notes || '—'}`,
       'Critérios:', ...(t.criteria ?? []).map(c => `- ${c}`), 'Fontes:', ...(t.sources ?? []).map(s => `- ${s}`));
     if (before) lines.push(`Título atual: ${before.title}`, 'Passos atuais:', ...steps(before.steps));
-    lines.push('Passos a publicar:', ...steps(t.steps));
-    if (t.dataset) {
-      lines.push(`Dataset: ${t.dataset.rows.length} iterações planejadas.`);
-      t.dataset.rows.forEach((row, i) => lines.push(`Iteração ${i + 1}`, ...row.map((v, c) => `${t.dataset.parameters[c]}: ${v || '(vazio)'}`)));
+    if (t.destination?.mode !== 'reuse') lines.push('Passos a publicar:', ...steps(t.steps));
+    const dataset = t.destination?.mode === 'reuse' ? before?.dataset : t.dataset;
+    if (dataset) {
+      lines.push(`Dataset: ${dataset.rows.length} iterações planejadas.`);
+      dataset.rows.forEach((row, i) => lines.push(`Iteração ${i + 1}`, ...row.map((v, c) => `${dataset.parameters[c]}: ${v || '(vazio)'}`)));
       lines.push('Dataset existente diferente não será sobrescrito.', '');
     }
   }
   if (Object.keys(target.extraFields ?? {}).length) lines.push('Campos adicionais de criação:', ...valueLines(target.extraFields));
   return lines.join('\n');
+}
+
+/** Contrato de resposta: a lista de reaproveitados e sua origem nunca é truncada. */
+export function publicationSummary(record) {
+  const { draft, existing = {}, target = {} } = record;
+  const reference = key => target.jiraSite ? '[' + key + '](' + target.jiraSite + '/browse/' + key + ')' : key;
+  const creates = draft.tests.filter(t => !t.destination || t.destination.mode === 'create');
+  const reused = draft.tests.filter(t => t.destination?.mode === 'reuse').map(t => ({
+    id: t.id, issueKey: t.destination.issueKey, title: existing[t.id]?.title ?? t.title,
+    originStories: existing[t.id]?.originStories ?? [], targetStoryKey: draft.storyKey,
+  }));
+  const updates = draft.tests.filter(t => t.destination?.mode === 'existing');
+  const lines = [creates.length + ' testes devem ser criados.'];
+  for (const t of creates) lines.push((t.id ?? 'Teste') + ' — ' + t.title);
+  lines.push('', reused.length + ' testes devem ser reaproveitados (vínculo direto da mesma issue).');
+  for (const t of reused) {
+    const origins = t.originStories.length ? t.originStories.map(o => reference(o.key)).join(', ') : 'não identificada nos vínculos consultados';
+    lines.push(reference(t.issueKey) + ' — ' + t.title + ' | História(s) de origem: ' + origins + ' | História alvo: ' + reference(draft.storyKey) + ' | Preservar chave e vínculos originais.');
+  }
+  if (updates.length) {
+    lines.push('', updates.length + ' testes receberão passos adicionais (alteração explícita).');
+    for (const t of updates) lines.push(reference(t.destination.issueKey) + ' — ' + t.title);
+  }
+  return { createCount: creates.length, reuseCount: reused.length, reused, text: lines.join('\n') };
 }
