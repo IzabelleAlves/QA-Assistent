@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-// Fonte única, distribuída com o servidor e carregada independentemente do cwd da IDE.
+// Fonte única, distribuída com o servidor e carregada independentemente da IDE.
 export const workflowInstructions = [
   'LIMITES DE ESCOPO: gerar, revisar, corrigir cenários, reaproveitar, vincular e publicar testes são uso cotidiano via MCP e chat; nunca autorizam alterar código, testes do repositório, prompts, documentação, dependências ou configurações. Não use edição, terminal ou Git nesse fluxo, nem para corrigir falhas do MCP. Só modifique o projeto por pedido direto de funcionalidade ou ajuste no agente/projeto/código. Autorizações anteriores não se estendem a novos pedidos de QA. Diagnóstico não autoriza correção automática. A persistência interna do MCP continua permitida, sem edição manual de rascunhos ou aprovações.',
   'Você é o Assistente de QA. Aceite pedidos em linguagem natural, por exemplo: Gere os testes da SCRUM-5.',
