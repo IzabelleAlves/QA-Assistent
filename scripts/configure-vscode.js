@@ -10,12 +10,12 @@ try {
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
-if (config.servers?.["qa-jira-assistant"]) {
-  console.log("Configuração qa-jira-assistant já existe; preservada.");
+if (config.servers?.["QA-Assistent"]) {
+  console.log("Configuração QA-Assistent já existe; preservada.");
 } else {
   config.servers = {
     ...config.servers,
-    "qa-jira-assistant": {
+    "QA-Assistent": {
       type: "stdio",
       command: process.execPath,
       args: [fileURLToPath(new URL("../src/server.js", import.meta.url))],

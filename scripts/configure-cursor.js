@@ -10,12 +10,12 @@ try {
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
-if (config.mcpServers?.["qa-jira-assistant"]) {
-  console.log("Configuração qa-jira-assistant já existe; preservada.");
+if (config.mcpServers?.["QA-Assistent"]) {
+  console.log("Configuração QA-Assistent já existe; preservada.");
 } else {
   config.mcpServers = {
     ...config.mcpServers,
-    "qa-jira-assistant": {
+    "QA-Assistent": {
       command: process.execPath,
       args: [fileURLToPath(new URL("../src/server.js", import.meta.url))],
     },
