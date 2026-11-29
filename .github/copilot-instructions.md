@@ -12,7 +12,6 @@ Uma autorização anterior de manutenção vale para aquele ajuste; não se este
 
 A persistência interna de rascunhos, aprovações e estados pelo próprio MCP continua permitida no fluxo autorizado. Isso não autoriza o agente a editar esses arquivos manualmente nem contornar a confirmação humana. Uma solicitação explícita de automação em código autoriza apenas os arquivos e a implementação pedidos, não mudanças gerais no assistente.
 
-
 - Uma chave como scrum-32 é uma issue Jira; normalize para SCRUM-32 e consulte exatamente essa chave. Não é necessário pedir descrição, URL ou print, nem confirmar se a chave está correta.
 - Para gerar testes, a primeira consulta de requisitos deve ser build_test_context do MCP qa-jira-assistant nessa chave. Não chame get_issue antes. Para uma consulta simples que não seja criação de teste, use get_issue. Se as ferramentas forem diferidas, descubra-as pela busca de ferramentas do cliente (procure qa-jira-assistant/build_test_context/Jira).
 - Criação de testes aceita somente histórias (tipo Story ou História). Se a issue for bug, tarefa, épico, subtarefa ou outro tipo, ou se a ferramenta recusar, avise que não é possível criar testes para aquilo, informe a chave e o tipo, e pare. Não gere cenários nem escolha outra issue. Não continue com Atlassian, busca ou outras fontes.

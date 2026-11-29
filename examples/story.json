@@ -3,14 +3,30 @@
   "fields": {
     "summary": "Aplicar cupom no carrinho",
     "description": {
-      "type": "doc", "version": 1,
-      "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Como cliente, quero aplicar um cupom no carrinho para receber o desconto previsto na campanha. História inteiramente fictícia para desenvolvimento." }] }]
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Como cliente, quero aplicar um cupom no carrinho para receber o desconto previsto na campanha. História inteiramente fictícia para desenvolvimento."
+            }
+          ]
+        }
+      ]
     },
     "customfield_10001": "CA-1: Um cupom ativo de 10% deve reduzir em 10% o subtotal dos produtos.\nCA-2: Cupom expirado deve ser rejeitado sem alterar o subtotal.\nCA-3: Apenas um cupom pode estar aplicado por vez.",
     "issuetype": { "name": "Story" },
     "status": { "name": "To Do" },
     "labels": ["carrinho", "cupom"],
     "components": [{ "name": "Checkout" }],
-    "issuelinks": [{ "type": { "outward": "relates to" }, "outwardIssue": { "key": "DEMO-2" } }]
+    "issuelinks": [
+      {
+        "type": { "outward": "relates to" },
+        "outwardIssue": { "key": "DEMO-2" }
+      }
+    ]
   }
 }

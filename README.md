@@ -6,19 +6,19 @@ Os testes seguem **Action, Data e Expected Result por passo**. O agente também 
 
 ## O que o projeto faz
 
-| Recurso | Funcionamento |
-|---|---|
-| Consulta ao Jira | Recupera histórias por chave, critérios na descrição ou em campo customizado e resultados de busca JQL paginada. |
-| Contexto local | Busca pai, vínculos diretos e issues com rótulos compartilhados, incluindo bugs encontrados, sem restringir automaticamente projeto ou status. |
-| Contexto ampliado opcional | Orienta o agente a consultar o MCP oficial Atlassian/Teamwork Graph para relações, decisões, comentários e documentação disponíveis. |
-| Geração de testes | Propõe IDs, títulos, objetivos, prioridades justificadas, técnicas, pré-condições, passos, critérios, fontes e matriz de cobertura. |
-| Análise de datasets | Recomenda parametrização ou casos separados, explica a decisão e informa issues e iterações planejadas. |
-| Revisão | Aceita ajustes no chat e prepara uma versão persistida para aprovação humana. |
-| Publicação Xray | Cria Tests Manual, reaproveita a mesma issue Test por vínculo direto ou acrescenta passos por pedido explícito; verifica o vínculo à história. |
-| Reaproveitamento literal | Preserva chave, título, conteúdo e vínculos originais do Test; apresenta as histórias de origem e o destino. |
-| Análise crítica | Compara o teste solicitado com a história e explica incompatibilidades ou lacunas antes de preparar/publicar. |
-| Dataset nativo | Importa linhas no nível do Test e confere os valores por exportação. |
-| Retomada | Registra o progresso por caso para retomar vínculos pendentes e impedir repetição automática de operações incertas. |
+| Recurso                    | Funcionamento                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Consulta ao Jira           | Recupera histórias por chave, critérios na descrição ou em campo customizado e resultados de busca JQL paginada.                               |
+| Contexto local             | Busca pai, vínculos diretos e issues com rótulos compartilhados, incluindo bugs encontrados, sem restringir automaticamente projeto ou status. |
+| Contexto ampliado opcional | Orienta o agente a consultar o MCP oficial Atlassian/Teamwork Graph para relações, decisões, comentários e documentação disponíveis.           |
+| Geração de testes          | Propõe IDs, títulos, objetivos, prioridades justificadas, técnicas, pré-condições, passos, critérios, fontes e matriz de cobertura.            |
+| Análise de datasets        | Recomenda parametrização ou casos separados, explica a decisão e informa issues e iterações planejadas.                                        |
+| Revisão                    | Aceita ajustes no chat e prepara uma versão persistida para aprovação humana.                                                                  |
+| Publicação Xray            | Cria Tests Manual, reaproveita a mesma issue Test por vínculo direto ou acrescenta passos por pedido explícito; verifica o vínculo à história. |
+| Reaproveitamento literal   | Preserva chave, título, conteúdo e vínculos originais do Test; apresenta as histórias de origem e o destino.                                   |
+| Análise crítica            | Compara o teste solicitado com a história e explica incompatibilidades ou lacunas antes de preparar/publicar.                                  |
+| Dataset nativo             | Importa linhas no nível do Test e confere os valores por exportação.                                                                           |
+| Retomada                   | Registra o progresso por caso para retomar vínculos pendentes e impedir repetição automática de operações incertas.                            |
 
 **Estado de validação:** consulta, geração e publicação de testes foram confirmadas pela usuária no ambiente real. Datasets e o modo de reaproveitamento por vínculo direto foram validados com APIs simuladas; a publicação real desses fluxos ainda precisa ser conferida. As regras de análise crítica e apresentação são instruções ao modelo, não garantias de julgamento correto. A conexão Teamwork Graph está preparada, mas depende de login e validação na IDE. Isso não equivale a certificação de compatibilidade com toda versão de editor ou ambiente corporativo.
 
@@ -37,15 +37,15 @@ QA no chat do VS Code / Cursor / cliente MCP compatível
 
 O servidor local é escrito em JavaScript/Node.js, usando o SDK MCP e Zod para validação. **Ele não inclui um LLM:** a interpretação e a geração são feitas pelo modelo do agente da IDE. Disponibilidade, custos e limites desse modelo dependem da conta utilizada.
 
-| Integração | Papel e requisitos |
-|---|---|
-| Jira Cloud | Fonte de requisitos; email e token de API da conta autorizada. |
-| Xray Cloud | Testes manuais, passos, datasets e cobertura; Client ID e Client Secret próprios, além do acesso Jira para vínculos. |
-| VS Code + GitHub Copilot Chat | Cliente MCP com chat em modo Agent; script de configuração incluído. |
-| Cursor | Cliente MCP com chat em modo Agent; script de configuração incluído. |
-| Atlassian MCP / Teamwork Graph | Contexto complementar por servidor remoto; autenticação OAuth na IDE, permissões e disponibilidade da organização. Consultas enriquecidas consomem créditos Rovo. |
-| Outros clientes MCP | Podem usar o servidor local via stdio se suportarem o protocolo e Node local. A compatibilidade deve ser validada; não é uma extensão universal para qualquer IDE. |
-| Playwright | O agente pode propor um esboço de automação, mas o projeto ainda não possui geração/execução integrada nem validação de seletores. |
+| Integração                     | Papel e requisitos                                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Jira Cloud                     | Fonte de requisitos; email e token de API da conta autorizada.                                                                                                     |
+| Xray Cloud                     | Testes manuais, passos, datasets e cobertura; Client ID e Client Secret próprios, além do acesso Jira para vínculos.                                               |
+| VS Code + GitHub Copilot Chat  | Cliente MCP com chat em modo Agent; script de configuração incluído.                                                                                               |
+| Cursor                         | Cliente MCP com chat em modo Agent; script de configuração incluído.                                                                                               |
+| Atlassian MCP / Teamwork Graph | Contexto complementar por servidor remoto; autenticação OAuth na IDE, permissões e disponibilidade da organização. Consultas enriquecidas consomem créditos Rovo.  |
+| Outros clientes MCP            | Podem usar o servidor local via stdio se suportarem o protocolo e Node local. A compatibilidade deve ser validada; não é uma extensão universal para qualquer IDE. |
+| Playwright                     | O agente pode propor um esboço de automação, mas o projeto ainda não possui geração/execução integrada nem validação de seletores.                                 |
 
 Jira Server/Data Center, Xray Server/Data Center e outras ferramentas de gestão de testes não estão integrados. Os dois servidores MCP são coordenados pelo agente na IDE; o servidor local não chama o Teamwork Graph diretamente.
 
@@ -85,14 +85,14 @@ JIRA_ACCEPTANCE_FIELD=
 JIRA_CLOUD_ID=
 ```
 
-| Variável | Como preencher |
-|---|---|
-| `JIRA_BASE_URL` | Somente a origem HTTPS, sem caminho de projeto, board ou issue. É o site padrão das buscas sem chave. |
-| `JIRA_SITE_URLS` | Opcional. Outras origens, separadas por vírgula. A chave é lida em todos os sites ao mesmo tempo e a consulta continua só naquele em que a issue existe. |
-| `JIRA_EMAIL` | Email da conta Atlassian. |
-| `JIRA_API_TOKEN` | Token de API dessa conta; não a senha. |
-| `JIRA_ACCEPTANCE_FIELD` | Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`. |
-| `JIRA_CLOUD_ID` | Opcional, para autenticação que exija o gateway Atlassian com cloud ID. |
+| Variável                | Como preencher                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JIRA_BASE_URL`         | Somente a origem HTTPS, sem caminho de projeto, board ou issue. É o site padrão das buscas sem chave.                                                    |
+| `JIRA_SITE_URLS`        | Opcional. Outras origens, separadas por vírgula. A chave é lida em todos os sites ao mesmo tempo e a consulta continua só naquele em que a issue existe. |
+| `JIRA_EMAIL`            | Email da conta Atlassian.                                                                                                                                |
+| `JIRA_API_TOKEN`        | Token de API dessa conta; não a senha.                                                                                                                   |
+| `JIRA_ACCEPTANCE_FIELD` | Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`.                                                                        |
+| `JIRA_CLOUD_ID`         | Opcional, para autenticação que exija o gateway Atlassian com cloud ID.                                                                                  |
 
 Verifique com uma história à qual a conta tenha acesso:
 
@@ -159,15 +159,15 @@ XRAY_TEST_RELATION_LABEL=tests
 XRAY_EXTRA_FIELDS_JSON={}
 ```
 
-| Variável | Finalidade |
-|---|---|
-| `XRAY_BASE_URL` | Origem da região do Xray: global, `us`, `eu` ou `au`, conforme seu ambiente. |
-| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Credenciais da API Xray Cloud; não são o token Jira. |
-| `XRAY_WRITE_ENABLED` | `true` habilita publicação; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
-| `XRAY_LINK_TYPE_ID` | ID real do vínculo usado para cobertura. |
-| `XRAY_TEST_RELATION` | `outward` ou `inward`, visto do Test para a história. |
-| `XRAY_TEST_RELATION_LABEL` | Texto exato dessa direção, por exemplo `tests`. |
-| `XRAY_EXTRA_FIELDS_JSON` | Objeto com campos Jira adicionais obrigatórios na criação, quando necessários. |
+| Variável                                | Finalidade                                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `XRAY_BASE_URL`                         | Origem da região do Xray: global, `us`, `eu` ou `au`, conforme seu ambiente.                       |
+| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Credenciais da API Xray Cloud; não são o token Jira.                                               |
+| `XRAY_WRITE_ENABLED`                    | `true` habilita publicação; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
+| `XRAY_LINK_TYPE_ID`                     | ID real do vínculo usado para cobertura.                                                           |
+| `XRAY_TEST_RELATION`                    | `outward` ou `inward`, visto do Test para a história.                                              |
+| `XRAY_TEST_RELATION_LABEL`              | Texto exato dessa direção, por exemplo `tests`.                                                    |
+| `XRAY_EXTRA_FIELDS_JSON`                | Objeto com campos Jira adicionais obrigatórios na criação, quando necessários.                     |
 
 Descubra os tipos de vínculo disponíveis:
 
@@ -240,10 +240,10 @@ O modo reuse aceita Test Manual acessível no mesmo site, inclusive de outro pro
 
 Para testes novos, o título começa com “Validar” e o nome da funcionalidade, por exemplo “Validar cadastro”. Cada Action nova começa com “O usuário”. Reaproveitados mantêm título e texto originais, mesmo que não sigam esses padrões. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
 
-| Step | Action | Data | Expected Result |
-|---|---|---|---|
-| 1 | O usuário preenche a senha no formulário de cadastro. | `A1bcdef` — 7 caracteres | Campo preenchido. |
-| 2 | O usuário solicita o cadastro com os demais campos válidos. |  | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
+| Step | Action                                                      | Data                     | Expected Result                                                        |
+| ---- | ----------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| 1    | O usuário preenche a senha no formulário de cadastro.       | `A1bcdef` — 7 caracteres | Campo preenchido.                                                      |
+| 2    | O usuário solicita o cadastro com os demais campos válidos. |                          | Cadastro rejeitado por senha inferior ao mínimo, conforme o requisito. |
 
 Todos os testes apresentados ou revisados no chat, inclusive reaproveitados e existentes incompatíveis em análise, usam a tabela Step | Action | Data | Expected Result. Quando aplicável, o dataset aparece em tabela própria imediatamente após os passos. Data sem informação fica vazio, mantendo a coluna, sem hífens ou texto substituto; no rascunho, usa string vazia. Action e Expected Result continuam obrigatórios para novos passos. Não se inventam valores para completar testes sem requisitos suficientes.
 
@@ -287,11 +287,11 @@ A CLI exige revisão e confirmação pessoal em terminal interativo. O agente n�
 
 Existem três destinos explícitos por caso:
 
-| Modo | Operação |
-|---|---|
-| create | Criar um novo Test com os passos aprovados. |
-| reuse + issueKey | Vincular a mesma issue existente à história alvo, sem alterar conteúdo. O rascunho tem steps vazio e nenhum dataset novo; os passos exibidos no chat não são enviados como adições. |
-| existing + issueKey | Acrescentar passos por pedido explícito, preservando os anteriores e os metadados. Não é reaproveitamento por vínculo e não substitui passos. |
+| Modo                | Operação                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create              | Criar um novo Test com os passos aprovados.                                                                                                                                         |
+| reuse + issueKey    | Vincular a mesma issue existente à história alvo, sem alterar conteúdo. O rascunho tem steps vazio e nenhum dataset novo; os passos exibidos no chat não são enviados como adições. |
+| existing + issueKey | Acrescentar passos por pedido explícito, preservando os anteriores e os metadados. Não é reaproveitamento por vínculo e não substitui passos.                                       |
 
 Na adição de passos, um dataset existente diferente bloqueia a operação; não será sobrescrito. O servidor compara o estado observado na revisão antes de alterar os passos. No reaproveitamento, verifica os passos e dataset existentes e cria/verifica apenas o vínculo. Retomar o mesmo rascunho não recria o Test nem repete um vínculo já confirmado.
 
@@ -301,15 +301,15 @@ A lista de IDs aprovados deve corresponder aos itens do rascunho. Essa validaç�
 
 Rascunhos, aprovação e resultados ficam em `outputs/xray-drafts/`, fora do Git. Preserve esse histórico enquanto houver operações pendentes. Ele pode conter informações do Jira.
 
-| Estado | Significado e ação |
-|---|---|
-| `pending` | Ainda não enviado. |
-| `created` | Test disponível (criado, atualizado ou selecionado para reaproveitamento); ainda pode faltar dataset ou vínculo. Não significa que uma issue nova foi criada no modo reuse. |
-| `linked` | Vínculo confirmado por leitura; não significa teste executado. |
-| `creating` / `uncertain` | Criação iniciada sem confirmação; investigar e reconciliar antes de repetir. |
-| `updating` / `update_uncertain` | Adição de passos iniciada sem confirmação; não reaplicar automaticamente. |
-| `datasetState=confirmed` | Valores do dataset conferidos. |
-| `datasetState=importing` / `uncertain` | Retomar o mesmo rascunho faz nova leitura, sem reimportar automaticamente. Só valores correspondentes liberam a continuação. |
+| Estado                                 | Significado e ação                                                                                                                                                          |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`                              | Ainda não enviado.                                                                                                                                                          |
+| `created`                              | Test disponível (criado, atualizado ou selecionado para reaproveitamento); ainda pode faltar dataset ou vínculo. Não significa que uma issue nova foi criada no modo reuse. |
+| `linked`                               | Vínculo confirmado por leitura; não significa teste executado.                                                                                                              |
+| `creating` / `uncertain`               | Criação iniciada sem confirmação; investigar e reconciliar antes de repetir.                                                                                                |
+| `updating` / `update_uncertain`        | Adição de passos iniciada sem confirmação; não reaplicar automaticamente.                                                                                                   |
+| `datasetState=confirmed`               | Valores do dataset conferidos.                                                                                                                                              |
+| `datasetState=importing` / `uncertain` | Retomar o mesmo rascunho faz nova leitura, sem reimportar automaticamente. Só valores correspondentes liberam a continuação.                                                |
 
 Peça ao agente para **retomar o mesmo rascunho**. Não prepare outro para contornar falhas. Operações remotas não são transacionais: uma falha pode deixar issue e passos criados, com dataset ou vínculo pendente. Não há deduplicação global entre rascunhos diferentes.
 
@@ -339,20 +339,20 @@ Reinicie os servidores MCP após a atualização. Se mover a pasta ou trocar o e
 
 ## Solução de problemas
 
-| Sintoma | O que verificar |
-|---|---|
-| Servidor não aparece | Pasta correta aberta e script correspondente ao editor executado. |
-| Erro ao iniciar | Node, dependências e caminhos; abra a saída específica do servidor. |
-| `Cannot start an MCP server before the session runtime has been created` | Inicie uma conversa no Agent e depois o MCP, sem recarregar a janela entre eles. |
-| Output vazio | Abra a saída específica do servidor. Terminal, Auth e MCP Gateway podem não conter a falha; no caso observado, o erro estava no log local agentHostMcpServer do VS Code. Não compartilhe tokens ou credenciais dos logs. |
-| URL Jira inválida | Use somente `https://seu-site.atlassian.net`. |
-| HTTP 401 / 403 / 404 | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível. |
-| HTTP 429 | Aguarde; não há retentativa automática para o limite. |
-| Escrita desativada | Confira `XRAY_WRITE_ENABLED=true` e reinicie o MCP. |
-| Agente diz que dataset não é suportado | Atualize o projeto e reinicie `qa-jira-assistant` para carregar as instruções atuais. |
-| Dataset não confirmado | Consulte o resultado e o Xray; retome o mesmo rascunho, sem criar outro. |
-| Teamwork Graph indisponível | Confira login de `atlassian-context`, ferramentas, permissões e créditos da organização. |
-| Limite do agente atingido | A cota do modelo na IDE é independente do servidor MCP. |
+| Sintoma                                                                  | O que verificar                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Servidor não aparece                                                     | Pasta correta aberta e script correspondente ao editor executado.                                                                                                                                                        |
+| Erro ao iniciar                                                          | Node, dependências e caminhos; abra a saída específica do servidor.                                                                                                                                                      |
+| `Cannot start an MCP server before the session runtime has been created` | Inicie uma conversa no Agent e depois o MCP, sem recarregar a janela entre eles.                                                                                                                                         |
+| Output vazio                                                             | Abra a saída específica do servidor. Terminal, Auth e MCP Gateway podem não conter a falha; no caso observado, o erro estava no log local agentHostMcpServer do VS Code. Não compartilhe tokens ou credenciais dos logs. |
+| URL Jira inválida                                                        | Use somente `https://seu-site.atlassian.net`.                                                                                                                                                                            |
+| HTTP 401 / 403 / 404                                                     | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível.                                                                                                                            |
+| HTTP 429                                                                 | Aguarde; não há retentativa automática para o limite.                                                                                                                                                                    |
+| Escrita desativada                                                       | Confira `XRAY_WRITE_ENABLED=true` e reinicie o MCP.                                                                                                                                                                      |
+| Agente diz que dataset não é suportado                                   | Atualize o projeto e reinicie `qa-jira-assistant` para carregar as instruções atuais.                                                                                                                                    |
+| Dataset não confirmado                                                   | Consulte o resultado e o Xray; retome o mesmo rascunho, sem criar outro.                                                                                                                                                 |
+| Teamwork Graph indisponível                                              | Confira login de `atlassian-context`, ferramentas, permissões e créditos da organização.                                                                                                                                 |
+| Limite do agente atingido                                                | A cota do modelo na IDE é independente do servidor MCP.                                                                                                                                                                  |
 
 ## Limites e confiabilidade
 
@@ -366,15 +366,15 @@ Não há hospedagem remota do servidor próprio, autenticação multiusuário, m
 
 ## Ferramentas, comandos e documentação técnica
 
-| Ferramenta MCP local | Função |
-|---|---|
-| `get_issue` | Consultar uma issue. |
-| `search_issues` | Buscar por JQL. |
-| `build_test_context` | Reunir contexto local e instruções de geração. |
-| `get_xray_test` | Ler Test Manual, passos, dataset, título original e histórias vinculadas para avaliar reaproveitamento. |
-| `prepare_xray_draft` | Validar e salvar rascunho com IDs aprovados e destinos. |
-| `get_xray_publication` | Consultar rascunho e progresso. |
-| `publish_xray_draft` | Obter confirmação quando necessário e publicar a versão aprovada. |
+| Ferramenta MCP local   | Função                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `get_issue`            | Consultar uma issue.                                                                                    |
+| `search_issues`        | Buscar por JQL.                                                                                         |
+| `build_test_context`   | Reunir contexto local e instruções de geração.                                                          |
+| `get_xray_test`        | Ler Test Manual, passos, dataset, título original e histórias vinculadas para avaliar reaproveitamento. |
+| `prepare_xray_draft`   | Validar e salvar rascunho com IDs aprovados e destinos.                                                 |
+| `get_xray_publication` | Consultar rascunho e progresso.                                                                         |
+| `publish_xray_draft`   | Obter confirmação quando necessário e publicar a versão aprovada.                                       |
 
 ```text
 src/       Clientes Jira/Xray, contexto, MCP, publicação, datasets e CLI

@@ -21,25 +21,13 @@
         }
       ],
       "dataset": {
-        "parameters": [
-          "relatorio"
-        ],
+        "parameters": ["relatorio"],
         "rows": [
-          [
-            "Issue List"
-          ],
-          [
-            "Hierarchical List"
-          ],
-          [
-            "Test List"
-          ],
-          [
-            "Requirement List"
-          ],
-          [
-            "Custom API Object List"
-          ]
+          ["Issue List"],
+          ["Hierarchical List"],
+          ["Test List"],
+          ["Requirement List"],
+          ["Custom API Object List"]
         ]
       }
     }

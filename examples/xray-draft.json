@@ -1,17 +1,29 @@
 {
   "storyKey": "DEMO-1",
   "projectKey": "DEMO",
-  "tests": [{
-    "id": "CT-001",
-    "destination": { "mode": "create" },
-    "title": "Validar rejeição de cupom expirado",
-    "preconditions": "Carrinho com subtotal de R$ 100,00 e cupom expirado conhecido.",
-    "notes": "Exemplo fictício. Prioridade alta por afetar o preço; partição de equivalência inválida.",
-    "criteria": ["CA-2"],
-    "sources": ["DEMO-1: cupom expirado deve ser rejeitado sem alterar o subtotal."],
-    "steps": [
-      { "action": "O usuário informa o cupom.", "data": "Cupom expirado do ambiente de teste.", "expectedResult": "Campo preenchido." },
-      { "action": "O usuário solicita a aplicação do cupom.", "data": "", "expectedResult": "Cupom rejeitado; subtotal permanece R$ 100,00." }
-    ]
-  }]
+  "tests": [
+    {
+      "id": "CT-001",
+      "destination": { "mode": "create" },
+      "title": "Validar rejeição de cupom expirado",
+      "preconditions": "Carrinho com subtotal de R$ 100,00 e cupom expirado conhecido.",
+      "notes": "Exemplo fictício. Prioridade alta por afetar o preço; partição de equivalência inválida.",
+      "criteria": ["CA-2"],
+      "sources": [
+        "DEMO-1: cupom expirado deve ser rejeitado sem alterar o subtotal."
+      ],
+      "steps": [
+        {
+          "action": "O usuário informa o cupom.",
+          "data": "Cupom expirado do ambiente de teste.",
+          "expectedResult": "Campo preenchido."
+        },
+        {
+          "action": "O usuário solicita a aplicação do cupom.",
+          "data": "",
+          "expectedResult": "Cupom rejeitado; subtotal permanece R$ 100,00."
+        }
+      ]
+    }
+  ]
 }

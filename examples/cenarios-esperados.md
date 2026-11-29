@@ -11,10 +11,10 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 - Pré-condições: carrinho com subtotal de R$ 100,00 e cupom ativo de 10% disponível no ambiente.
 - Estado: rascunho aguardando revisão.
 
-| Step | Action | Data | Expected Result |
-|---|---|---|---|
-| 1 | O usuário informa o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado. |
-| 2 | O usuário solicita a aplicação do cupom. |  | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
+| Step | Action                                             | Data                                       | Expected Result                              |
+| ---- | -------------------------------------------------- | ------------------------------------------ | -------------------------------------------- |
+| 1    | O usuário informa o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado.              |
+| 2    | O usuário solicita a aplicação do cupom.           |                                            | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
 
 ## CT-002 — Validar rejeição de cupom expirado
 
@@ -23,18 +23,18 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 - Pré-condições: subtotal de R$ 100,00 e cupom conhecido como expirado.
 - Estado: rascunho aguardando revisão.
 
-| Step | Action | Data | Expected Result |
-|---|---|---|---|
-| 1 | O usuário informa o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado. |
-| 2 | O usuário solicita a aplicação do cupom. |  | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
+| Step | Action                                             | Data                                   | Expected Result                                                                           |
+| ---- | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1    | O usuário informa o cupom no campo correspondente. | Cupom expirado preparado para o teste. | Campo contém o cupom informado.                                                           |
+| 2    | O usuário solicita a aplicação do cupom.           |                                        | Cupom rejeitado e subtotal permanece R$ 100,00. O texto da mensagem não foi especificado. |
 
 ## Matriz preliminar
 
-| Critério | Cenário | Situação |
-|---|---|---|
-| CA-1 | CT-001 | Cobertura nominal proposta, a revisar |
-| CA-2 | CT-002 | Cobertura nominal proposta, a revisar |
-| CA-3 | Pendente | Falta definir rejeição ou substituição do primeiro cupom |
+| Critério | Cenário  | Situação                                                 |
+| -------- | -------- | -------------------------------------------------------- |
+| CA-1     | CT-001   | Cobertura nominal proposta, a revisar                    |
+| CA-2     | CT-002   | Cobertura nominal proposta, a revisar                    |
+| CA-3     | Pendente | Falta definir rejeição ou substituição do primeiro cupom |
 
 ## Lacunas
 
