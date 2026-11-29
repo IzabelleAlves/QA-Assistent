@@ -29,7 +29,7 @@ QA no chat do VS Code / Cursor / cliente MCP compatível
                          |
                  Agente e modelo da IDE
                     /             \
-     qa-jira-assistant          atlassian-context (opcional)
+     QA-Assistent          atlassian-context (opcional)
        MCP local stdio           MCP oficial remoto + OAuth
           |       |                        |
      Jira REST   Xray API           Contexto Atlassian / Graph
@@ -114,13 +114,13 @@ node scripts/configure-vscode.js
 node scripts/configure-cursor.js
 ```
 
-Os scripts criam `.vscode/mcp.json` ou `.cursor/mcp.json`, com caminhos absolutos de Node e do servidor. Preservam outros servidores e a entrada `qa-jira-assistant` se ela já existir. Não corrigem caminhos antigos automaticamente.
+Os scripts criam `.vscode/mcp.json` ou `.cursor/mcp.json`, com caminhos absolutos de Node e do servidor. Preservam outros servidores e a entrada `QA-Assistent` se ela já existir. Não corrigem caminhos antigos automaticamente.
 
-**VS Code:** abra a pasta, entre no Copilot Chat em modo Agent e envie uma mensagem para iniciar a sessão. Na paleta `Ctrl+Shift+P`, abra `MCP: List Servers`, selecione `qa-jira-assistant` e inicie. Aceite a confiança no servidor se solicitado.
+**VS Code:** abra a pasta, entre no Copilot Chat em modo Agent e envie uma mensagem para iniciar a sessão. Na paleta `Ctrl+Shift+P`, abra `MCP: List Servers`, selecione `QA-Assistent` e inicie. Aceite a confiança no servidor se solicitado.
 
-**Cursor:** abra a pasta e habilite `qa-jira-assistant` nas configurações MCP. Use o chat em modo Agent. Os nomes dos menus podem variar por versão.
+**Cursor:** abra a pasta e habilite `QA-Assistent` nas configurações MCP. Use o chat em modo Agent. Os nomes dos menus podem variar por versão.
 
-Para outro cliente MCP, configure transporte **stdio**, executável Node local e argumento com o caminho absoluto de `src/server.js`. O identificador técnico é `qa-jira-assistant`; o nome do produto é **Assistente de QA**.
+Para outro cliente MCP, configure transporte **stdio**, executável Node local e argumento com o caminho absoluto de `src/server.js`. O identificador técnico é `QA-Assistent`; o nome do produto é **Assistente de QA**.
 
 No chat, teste:
 
@@ -349,7 +349,7 @@ Reinicie os servidores MCP após a atualização. Se mover a pasta ou trocar o e
 | HTTP 401 / 403 / 404                                                     | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível.                                                                                                                            |
 | HTTP 429                                                                 | Aguarde; não há retentativa automática para o limite.                                                                                                                                                                    |
 | Escrita desativada                                                       | Confira `XRAY_WRITE_ENABLED=true` e reinicie o MCP.                                                                                                                                                                      |
-| Agente diz que dataset não é suportado                                   | Atualize o projeto e reinicie `qa-jira-assistant` para carregar as instruções atuais.                                                                                                                                    |
+| Agente diz que dataset não é suportado                                   | Atualize o projeto e reinicie `QA-Assistent` para carregar as instruções atuais.                                                                                                                                    |
 | Dataset não confirmado                                                   | Consulte o resultado e o Xray; retome o mesmo rascunho, sem criar outro.                                                                                                                                                 |
 | Teamwork Graph indisponível                                              | Confira login de `atlassian-context`, ferramentas, permissões e créditos da organização.                                                                                                                                 |
 | Limite do agente atingido                                                | A cota do modelo na IDE é independente do servidor MCP.                                                                                                                                                                  |

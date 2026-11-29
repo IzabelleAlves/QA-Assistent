@@ -10,4 +10,4 @@ Uma autorização anterior de manutenção vale para aquele ajuste; não se este
 
 A persistência interna de rascunhos, aprovações e estados pelo próprio MCP continua permitida no fluxo autorizado. Isso não autoriza o agente a editar esses arquivos manualmente nem contornar a confirmação humana. Uma solicitação explícita de automação em código autoriza apenas os arquivos e a implementação pedidos, não mudanças gerais no assistente.
 
-No uso cotidiano, siga as instruções do MCP qa-jira-assistant e as regras de geração, revisão e publicação retornadas por ele.
+No uso cotidiano, siga as instruções do MCP QA-Assistent e as regras de geração, revisão e publicação retornadas por ele.
