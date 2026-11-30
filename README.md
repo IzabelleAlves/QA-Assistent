@@ -75,24 +75,28 @@ Na pasta do projeto, crie o arquivo de configuração sem sobrescrever um existe
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Preencha localmente:
+Preencha primeiro o que a consulta exige. O restante pode ficar vazio.
 
 ```dotenv
+# Obrigatórios
 JIRA_BASE_URL=https://seu-site.atlassian.net
 JIRA_EMAIL=seu-email@empresa.com
 JIRA_API_TOKEN=seu-token
+
+# Opcionais
+JIRA_SITE_URLS=
 JIRA_ACCEPTANCE_FIELD=
 JIRA_CLOUD_ID=
 ```
 
 | Variável                | Como preencher                                                                                                                                           |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `JIRA_BASE_URL`         | Somente a origem HTTPS, sem caminho de projeto, board ou issue. É o site padrão das buscas sem chave.                                                    |
+| `JIRA_BASE_URL`         | Obrigatório. Somente a origem HTTPS, sem caminho de projeto, board ou issue. É o site padrão das buscas sem chave.                                       |
+| `JIRA_EMAIL`            | Obrigatório. Email da conta Atlassian.                                                                                                                   |
+| `JIRA_API_TOKEN`        | Obrigatório. Token de API dessa conta; não a senha.                                                                                                      |
 | `JIRA_SITE_URLS`        | Opcional. Outras origens, separadas por vírgula. A chave é lida em todos os sites ao mesmo tempo e a consulta continua só naquele em que a issue existe. |
-| `JIRA_EMAIL`            | Email da conta Atlassian.                                                                                                                                |
-| `JIRA_API_TOKEN`        | Token de API dessa conta; não a senha.                                                                                                                   |
-| `JIRA_ACCEPTANCE_FIELD` | Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`.                                                                        |
-| `JIRA_CLOUD_ID`         | Opcional, para autenticação que exija o gateway Atlassian com cloud ID.                                                                                  |
+| `JIRA_ACCEPTANCE_FIELD` | Opcional. Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`.                                                              |
+| `JIRA_CLOUD_ID`         | Opcional, para autenticação que exija o gateway Atlassian com cloud ID. Com vários sites, deixe vazio.                                                   |
 
 Verifique com uma história à qual a conta tenha acesso:
 
@@ -146,28 +150,31 @@ Não se trata de memória permanente nem de leitura de todas as issues. Confira 
 
 ## Configurar a publicação no Xray Cloud
 
-A geração de cenários funciona sem Xray. Para publicar, preencha também:
+A geração de cenários funciona sem Xray. Para publicar, preencha os obrigatórios. Os opcionais têm padrão.
 
 ```dotenv
-XRAY_BASE_URL=https://xray.cloud.getxray.app
+# Obrigatórios para publicar
 XRAY_CLIENT_ID=seu-client-id
 XRAY_CLIENT_SECRET=seu-client-secret
 XRAY_WRITE_ENABLED=true
 XRAY_LINK_TYPE_ID=ID_REAL_DO_VINCULO
 XRAY_TEST_RELATION=outward
 XRAY_TEST_RELATION_LABEL=tests
+
+# Opcionais
+XRAY_BASE_URL=https://xray.cloud.getxray.app
 XRAY_EXTRA_FIELDS_JSON={}
 ```
 
-| Variável                                | Finalidade                                                                                         |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `XRAY_BASE_URL`                         | Origem da região do Xray: global, `us`, `eu` ou `au`, conforme seu ambiente.                       |
-| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Credenciais da API Xray Cloud; não são o token Jira.                                               |
-| `XRAY_WRITE_ENABLED`                    | `true` habilita publicação; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
-| `XRAY_LINK_TYPE_ID`                     | ID real do vínculo usado para cobertura.                                                           |
-| `XRAY_TEST_RELATION`                    | `outward` ou `inward`, visto do Test para a história.                                              |
-| `XRAY_TEST_RELATION_LABEL`              | Texto exato dessa direção, por exemplo `tests`.                                                    |
-| `XRAY_EXTRA_FIELDS_JSON`                | Objeto com campos Jira adicionais obrigatórios na criação, quando necessários.                     |
+| Variável                                | Finalidade                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Obrigatórios. Credenciais da API Xray Cloud; não são o token Jira.                                              |
+| `XRAY_WRITE_ENABLED`                    | Obrigatório para publicar. `true` habilita; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
+| `XRAY_LINK_TYPE_ID`                     | Obrigatório. ID real do vínculo usado para cobertura.                                                           |
+| `XRAY_TEST_RELATION`                    | Obrigatório. `outward` ou `inward`, visto do Test para a história.                                              |
+| `XRAY_TEST_RELATION_LABEL`              | Obrigatório. Texto exato dessa direção, por exemplo `tests`.                                                    |
+| `XRAY_BASE_URL`                         | Opcional. Origem da região do Xray: global, `us`, `eu` ou `au`. Vazio usa `https://xray.cloud.getxray.app`.     |
+| `XRAY_EXTRA_FIELDS_JSON`                | Opcional. Objeto com campos Jira adicionais exigidos na criação do Test. Vazio equivale a `{}`.                 |
 
 Descubra os tipos de vínculo disponíveis:
 
