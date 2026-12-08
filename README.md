@@ -60,12 +60,11 @@ git clone URL_DO_REPOSITORIO assistente-de-qa
 cd assistente-de-qa
 npm.cmd ci --ignore-scripts
 npm.cmd test
-npm.cmd run demo
 ```
 
 Não há URL pública de repositório definida neste guia. Também é possível copiar os arquivos do projeto, preservando `package-lock.json`, `src`, `scripts`, `prompts`, `examples`, `.env.example`, `AGENTS.md`, `.github/copilot-instructions.md` e `.cursor/rules/qa-jira.mdc`. Instale as dependências na nova máquina. Não transfira credenciais, `node_modules` ou configurações MCP com caminhos da máquina anterior.
 
-Em terminais que não sejam PowerShell, use `npm` e adapte os comandos de cópia. Os testes usam serviços simulados; a demo usa uma história fictícia e não chama IA nem comprova conexão com Jira.
+Em terminais que não sejam PowerShell, use `npm` e adapte os comandos de cópia. Os testes usam serviços simulados e não comprovam conexão com o Jira.
 
 ## Configuração do Jira
 
@@ -98,13 +97,7 @@ JIRA_CLOUD_ID=
 | `JIRA_ACCEPTANCE_FIELD` | Opcional. Vazio para critérios na descrição; para campo separado, seu ID `customfield_...`.                                                              |
 | `JIRA_CLOUD_ID`         | Opcional, para autenticação que exija o gateway Atlassian com cloud ID. Com vários sites, deixe vazio.                                                   |
 
-Verifique com uma história à qual a conta tenha acesso:
-
-```powershell
-npm.cmd run jira -- issue PROJ-123
-```
-
-O comando imprime conteúdo da issue. O `.env` e os arquivos locais de configuração estão ignorados no Git; não envie tokens, segredos ou saídas confidenciais ao chat/repositório. O servidor resolve o `.env` pela localização do projeto, não pela pasta de trabalho do editor.
+Confira o acesso com uma história no chat da IDE, pela tool `get_issue`. O `.env` e os arquivos locais de configuração estão ignorados no Git; não envie tokens, segredos ou saídas confidenciais ao chat/repositório. O servidor resolve o `.env` pela localização do projeto, não pela pasta de trabalho do editor.
 
 ## Conectar à IDE
 
@@ -166,15 +159,15 @@ XRAY_BASE_URL=https://xray.cloud.getxray.app
 XRAY_EXTRA_FIELDS_JSON={}
 ```
 
-| Variável                                | Finalidade                                                                                                      |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Obrigatórios. Credenciais da API Xray Cloud; não são o token Jira.                                              |
+| Variável                                | Finalidade                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `XRAY_CLIENT_ID` / `XRAY_CLIENT_SECRET` | Obrigatórios. Credenciais da API Xray Cloud; não são o token Jira.                                                 |
 | `XRAY_WRITE_ENABLED`                    | Obrigatório para publicar. `true` habilita; `false` desabilita. Habilitar não publica nada nem dispensa aprovação. |
-| `XRAY_LINK_TYPE_ID`                     | Obrigatório. ID real do vínculo usado para cobertura.                                                           |
-| `XRAY_TEST_RELATION`                    | Obrigatório. `outward` ou `inward`, visto do Test para a história.                                              |
-| `XRAY_TEST_RELATION_LABEL`              | Obrigatório. Texto exato dessa direção, por exemplo `tests`.                                                    |
-| `XRAY_BASE_URL`                         | Opcional. Origem da região do Xray: global, `us`, `eu` ou `au`. Vazio usa `https://xray.cloud.getxray.app`.     |
-| `XRAY_EXTRA_FIELDS_JSON`                | Opcional. Objeto com campos Jira adicionais exigidos na criação do Test. Vazio equivale a `{}`.                 |
+| `XRAY_LINK_TYPE_ID`                     | Obrigatório. ID real do vínculo usado para cobertura.                                                              |
+| `XRAY_TEST_RELATION`                    | Obrigatório. `outward` ou `inward`, visto do Test para a história.                                                 |
+| `XRAY_TEST_RELATION_LABEL`              | Obrigatório. Texto exato dessa direção, por exemplo `tests`.                                                       |
+| `XRAY_BASE_URL`                         | Opcional. Origem da região do Xray: global, `us`, `eu` ou `au`. Vazio usa `https://xray.cloud.getxray.app`.        |
+| `XRAY_EXTRA_FIELDS_JSON`                | Opcional. Objeto com campos Jira adicionais exigidos na criação do Test. Vazio equivale a `{}`.                    |
 
 Descubra os tipos de vínculo disponíveis:
 
@@ -356,14 +349,14 @@ Reinicie os servidores MCP após a atualização. Se mover a pasta ou trocar o e
 | HTTP 401 / 403 / 404                                                     | Credenciais, expiração, gateway, permissões e chave; 404 pode significar recurso inacessível.                                                                                                                            |
 | HTTP 429                                                                 | Aguarde; não há retentativa automática para o limite.                                                                                                                                                                    |
 | Escrita desativada                                                       | Confira `XRAY_WRITE_ENABLED=true` e reinicie o MCP.                                                                                                                                                                      |
-| Agente diz que dataset não é suportado                                   | Atualize o projeto e reinicie `QA-Assistent` para carregar as instruções atuais.                                                                                                                                    |
+| Agente diz que dataset não é suportado                                   | Atualize o projeto e reinicie `QA-Assistent` para carregar as instruções atuais.                                                                                                                                         |
 | Dataset não confirmado                                                   | Consulte o resultado e o Xray; retome o mesmo rascunho, sem criar outro.                                                                                                                                                 |
 | Teamwork Graph indisponível                                              | Confira login de `atlassian-context`, ferramentas, permissões e créditos da organização.                                                                                                                                 |
 | Limite do agente atingido                                                | A cota do modelo na IDE é independente do servidor MCP.                                                                                                                                                                  |
 
 ## Limites e confiabilidade
 
-A recuperação local inclui até 12 issues relacionadas por padrão, configurável até 30, com vínculos de primeiro nível e busca pelos primeiros cinco rótulos em até duas páginas. `search_issues` usa duas páginas por padrão, até cinco, solicitando 50 itens por página. A CLI usa até cinco páginas.
+A recuperação local inclui até 12 issues relacionadas por padrão, configurável até 30, com vínculos de primeiro nível e busca pelos primeiros cinco rótulos em até duas páginas. `search_issues` usa duas páginas por padrão, até cinco, solicitando 50 itens por página.
 
 O contexto ampliado é orientado a consultas relevantes; as instruções limitam a três buscas complementares e dez fontes adicionais por pedido. Não há garantia de encontrar todas as issues ou bugs relevantes. Sem o MCP Atlassian, o cliente local não recupera comentários/anexos nem faz busca semântica. Não há orçamento de tokens implementado.
 
@@ -384,7 +377,7 @@ Não há hospedagem remota do servidor próprio, autenticação multiusuário, m
 | `publish_xray_draft`   | Obter confirmação quando necessário e publicar a versão aprovada.                                       |
 
 ```text
-src/       Clientes Jira/Xray, contexto, MCP, publicação, datasets e CLI
+src/       Clientes Jira/Xray, contexto, MCP, publicação e datasets
 scripts/   Configuração dos editores/Atlassian e revisão/reconciliação
 prompts/   Instruções versionadas de análise, geração e revisão
 examples/  Histórias fictícias e exemplos de rascunho/dataset
