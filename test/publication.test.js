@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PublicationService, testDescription } from "../src/publication.js";
+import { PublicationService } from "../src/publication.js";
+import { testDescription } from "../src/publication-draft.js";
 import { XrayClient } from "../src/xray.js";
 import { JiraClient } from "../src/jira.js";
 

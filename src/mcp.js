@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { buildTestContext } from "./context.js";
 import { publicationSummary } from "./publication-review.js";
-import { draftSchema } from "./publication.js";
+import { draftSchema } from "./publication-draft.js";
 import { workflowInstructions } from "./workflow.js";
 import { publishWithConfirmation } from "./publication-confirmation.js";
 
