@@ -1,3 +1,4 @@
+// Aponta o MCP oficial da Atlassian no Cursor e no VS Code.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 // OAuth é feito pela IDE. Não copiar tokens Jira/Xray para este servidor.

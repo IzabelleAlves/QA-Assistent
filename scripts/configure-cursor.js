@@ -1,3 +1,4 @@
+// Registra o servidor QA-Assistent no mcp.json do Cursor, sem gravar credenciais.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 

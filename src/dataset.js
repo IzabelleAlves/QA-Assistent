@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+// Valida parâmetros e linhas de um dataset parametrizado do Xray.
 export const datasetSchema = z
   .object({
     parameters: z
@@ -19,11 +20,13 @@ export const datasetSchema = z
     "Dataset exige parâmetros únicos e uma célula por parâmetro em cada linha.",
   );
 
+// Converte o dataset para o CSV que a API do Xray importa.
 export const datasetCsv = (d) =>
   [d.parameters, ...d.rows]
     .map((row) => row.map((v) => `"${v.replaceAll('"', '""')}"`).join(","))
     .join("\r\n") + "\r\n";
 
+// Converte o CSV exportado pelo Xray de volta para parâmetros e linhas.
 export function parseDatasetCsv(csv) {
   csv = csv.replace(/^\uFEFF/, "");
   if (!csv.trim()) return null;
@@ -74,6 +77,7 @@ export function parseDatasetCsv(csv) {
   return { parameters, rows };
 }
 
+// Compara dois datasets pelo nome da coluna, sem exigir a mesma ordem.
 export function sameDataset(a, b) {
   if (!a || !b) return a === b;
   if (
@@ -88,6 +92,7 @@ export function sameDataset(a, b) {
   );
 }
 
+// Indica se o dataset remoto está vazio e pode receber a importação.
 export const emptyDataset = (d, expected) =>
   !d ||
   (!d.rows.length &&

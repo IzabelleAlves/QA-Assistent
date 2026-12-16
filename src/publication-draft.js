@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { datasetSchema } from "./dataset.js";
 
+// Formato de chave Jira aceito nos rascunhos, por exemplo SCRUM-32.
 export const issueKeySchema = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
 const key = issueKeySchema;
 const text = z.string().trim().min(1).max(10000);
@@ -8,6 +9,7 @@ const actionText = text.refine(
   (value) => /^O usuário\s+\S/u.test(value),
   'Cada Action deve começar com "O usuário".',
 );
+// Valida o rascunho: destinos, títulos, passos, dataset e IDs aprovados.
 export const draftSchema = z
   .object({
     storyKey: key,
@@ -104,7 +106,7 @@ export const draftSchema = z
     return new Set(keys).size === keys.length && !keys.includes(d.storyKey);
   }, "Cada Test existente recebe um único caso; a história não pode ser usada como Test.");
 
-// A issue Test recebe o objetivo. Se houver pré-condição, a descrição informa qual é.
+// Monta a descrição publicada do Test: objetivo e, se houver, a pré-condição.
 export function testDescription(test) {
   let objective = String(test.notes || "")
     .trim()

@@ -1,7 +1,7 @@
 import { publicationConfirmationMessage } from "./publication-review.js";
 
 const PUBLISH = "Sim, publicar";
-// A confirmação vem da interface do cliente MCP, nunca de um argumento do modelo.
+// Publica o rascunho depois da confirmação do QA no formulário MCP, ou reutiliza a aprovação já gravada.
 export async function publishWithConfirmation(publication, server, draftId) {
   const record = await publication.read(draftId);
   if (!publication.writesEnabled())

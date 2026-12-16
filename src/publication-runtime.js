@@ -3,6 +3,7 @@ import { JiraClient, jiraOptionsFromEnv } from "./jira.js";
 import { XrayClient } from "./xray.js";
 import { PublicationService, digest } from "./publication.js";
 
+// Cria o serviço de publicação com diretório, Jira, Xray e destino lidos do ambiente.
 export function publicationFromEnv(env = process.env) {
   return new PublicationService({
     directory: fileURLToPath(

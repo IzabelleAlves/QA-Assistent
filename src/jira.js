@@ -10,6 +10,7 @@ const BASE_FIELDS = [
   "updated",
 ];
 
+// Converte a descrição Atlassian Document Format em texto simples.
 export function adfToText(value) {
   if (value == null) return "";
   if (typeof value === "string") return value;
@@ -36,6 +37,7 @@ const STORY_TYPES = new Set([
   "historia de usuario",
 ]);
 
+// Indica se o tipo da issue é história (Story, História ou equivalente).
 export function isStoryType(type) {
   const normalized = String(type ?? "")
     .normalize("NFD")
@@ -45,6 +47,7 @@ export function isStoryType(type) {
   return STORY_TYPES.has(normalized);
 }
 
+// Recusa a criação de testes quando a issue não é uma história.
 export function assertStoryIssue(issue) {
   if (isStoryType(issue?.type)) return issue;
   const shown = String(issue?.type ?? "").trim() || "não identificado";
@@ -54,6 +57,7 @@ export function assertStoryIssue(issue) {
   );
 }
 
+// Reduz a issue da API do Jira aos campos usados na análise de testes.
 export function normalizeIssue(issue, siteUrl, acceptanceField) {
   const f = issue.fields ?? {};
   return {
@@ -80,6 +84,7 @@ export function normalizeIssue(issue, siteUrl, acceptanceField) {
   };
 }
 
+// Aceita somente a origem HTTPS de um site Jira Cloud.
 export function siteOrigin(value) {
   const url = new URL(value);
   if (
@@ -99,6 +104,7 @@ export function siteOrigin(value) {
   return url.origin;
 }
 
+// Junta a URL principal e as URLs extras, sem repetir o mesmo site.
 function siteOrigins(baseUrl, sites) {
   const origins = [];
   const raw = [
@@ -118,6 +124,7 @@ function siteOrigins(baseUrl, sites) {
   return origins;
 }
 
+// Junta os hosts dos sites numa frase, para mensagens de erro.
 const hostList = (sites) => {
   const hosts = sites.map((site) => new URL(site).host);
   return hosts.length === 1
@@ -125,6 +132,7 @@ const hostList = (sites) => {
     : `${hosts.slice(0, -1).join(", ")} e ${hosts.at(-1)}`;
 };
 
+// Lê do ambiente as opções usadas para criar o cliente Jira.
 export function jiraOptionsFromEnv(env = process.env) {
   return {
     baseUrl: env.JIRA_BASE_URL,
@@ -136,7 +144,9 @@ export function jiraOptionsFromEnv(env = process.env) {
   };
 }
 
+// Cliente de leitura e escrita da API REST do Jira Cloud.
 export class JiraClient {
+  // Valida credenciais e sites e prepara a autenticação Basic da API.
   constructor({
     baseUrl,
     sites,
@@ -173,12 +183,13 @@ export class JiraClient {
     this.fetch = fetchImpl;
   }
 
+  // Garante que a chave tem o formato PROJETO-123.
   assertKey(key) {
     if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key))
       throw new Error("Chave inválida; exemplo: QA-123.");
   }
 
-  // Consulta os sites configurados em paralelo e permanece no único em que a chave existe.
+  // Descobre em qual site configurado a chave existe e passa a usar só esse site.
   async locate(key) {
     this.assertKey(key);
     if (this.pinned) return { key, type: this.activeType, site: this.siteUrl };
@@ -237,6 +248,7 @@ export class JiraClient {
     );
   }
 
+  // Chama a API REST do Jira e traduz falhas de rede e HTTP em mensagens sem segredo.
   async request(path, body, base) {
     if (base === undefined && !this.pinned && this.sites.length > 1) {
       const match = /^issue\/([A-Z][A-Z0-9_]*-\d+)/.exec(path);
@@ -281,6 +293,7 @@ export class JiraClient {
     return response.json();
   }
 
+  // Busca a issue completa e devolve os campos normalizados.
   async getIssue(key) {
     this.assertKey(key);
     if (this.sites.length > 1 && !this.pinned) await this.locate(key);
@@ -290,12 +303,13 @@ export class JiraClient {
     return normalizeIssue(issue, this.siteUrl, this.acceptanceField);
   }
 
-  // Leitura mínima para recusar bug, tarefa, épico e outros tipos antes da issue completa.
+  // Lê só o tipo da issue, para recusar bug, tarefa ou épico antes da consulta completa.
   async getIssueType(key) {
     const found = await this.locate(key);
     return { key: found.key, type: found.type };
   }
 
+  // Executa uma busca JQL paginada e avisa quando o resultado foi truncado.
   async search(jql, maxPages = 5) {
     if (typeof jql !== "string" || !jql.trim())
       throw new Error("Informe uma consulta JQL.");

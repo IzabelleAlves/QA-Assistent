@@ -1,8 +1,10 @@
 import { assertStoryIssue } from "./jira.js";
 
+// Armazena um valor para uso dentro de uma consulta JQL.
 const quote = (value) =>
   `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
+// Resume uma issue relacionada para o levantamento de impacto.
 function compactRelated(item) {
   const issue = item.issue ?? {};
   return {
@@ -14,6 +16,7 @@ function compactRelated(item) {
   };
 }
 
+// Separa pai, vínculos explícitos e issues que só compartilham rótulo.
 function impactOf(story, related) {
   const explicit = [];
   const sharedLabel = [];
@@ -35,7 +38,7 @@ function impactOf(story, related) {
   };
 }
 
-// Recuperação inicial determinística: vínculos de primeiro nível e rótulos.
+// Consulta a história e monta o contexto de teste: pai, vínculos e rótulos compartilhados.
 export async function buildTestContext(client, key, { maxRelated = 12 } = {}) {
   if (!Number.isInteger(maxRelated) || maxRelated < 1 || maxRelated > 30)
     throw new Error("maxRelated deve estar entre 1 e 30.");

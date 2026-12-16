@@ -1,6 +1,8 @@
 import { datasetCsv, parseDatasetCsv } from "./dataset.js";
 
+// Cliente da API do Xray Cloud: autenticação, Test Manual e dataset.
 export class XrayClient {
+  // Valida a origem do Xray Cloud e guarda as credenciais do cliente.
   constructor({
     baseUrl = "https://xray.cloud.getxray.app",
     clientId,
@@ -34,6 +36,7 @@ export class XrayClient {
     this.clientSecret = clientSecret;
     this.fetch = fetchImpl;
   }
+  // Envia um POST autenticado para a API v2 do Xray.
   async post(path, body, token) {
     let response;
     try {
@@ -64,6 +67,7 @@ export class XrayClient {
       );
     }
   }
+  // Obtém o token Bearer com o client id e o secret do Xray.
   async authenticate() {
     this.token = await this.post("authenticate", {
       client_id: this.clientId,
@@ -72,6 +76,7 @@ export class XrayClient {
     if (typeof this.token !== "string" || !this.token)
       throw new Error("Xray: autenticação não retornou token válido.");
   }
+  // Exporta ou importa o CSV do dataset de um Test.
   async datasetRequest(key, form) {
     if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key))
       throw new Error("Chave de Test inválida.");
@@ -100,10 +105,12 @@ export class XrayClient {
       );
     return response;
   }
+  // Lê o dataset atual do Test; devolve null quando ainda não existe.
   async getDataset(key) {
     const response = await this.datasetRequest(key);
     return response ? parseDatasetCsv(await response.text()) : null;
   }
+  // Envia o dataset em CSV para o Test. A confirmação fica com quem publica.
   async importDataset(key, dataset) {
     const form = new FormData();
     form.set(
@@ -114,6 +121,7 @@ export class XrayClient {
     await this.datasetRequest(key, form);
     // O publicador confirma os valores por uma exportação posterior.
   }
+  // Cria um Test Manual no Xray com os campos Jira e os passos informados.
   async createTest(fields, steps) {
     if (!this.token) await this.authenticate();
     const result = await this.post(
@@ -142,6 +150,7 @@ export class XrayClient {
       warnings: created.warnings ?? [],
     };
   }
+  // Lê o tipo e os passos de um Test já existente.
   async getTest(issueId) {
     if (!this.token) await this.authenticate();
     const result = await this.post(
@@ -157,6 +166,7 @@ export class XrayClient {
       throw new Error("Não foi possível conferir o teste existente no Xray.");
     return result.data.getTest;
   }
+  // Acrescenta um passo ao final de um Test Manual existente.
   async addTestStep(issueId, step) {
     if (!this.token) await this.authenticate();
     const result = await this.post(

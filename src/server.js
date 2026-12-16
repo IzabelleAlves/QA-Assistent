@@ -19,6 +19,7 @@ try {
   }
 }
 
+// Relê o .env e aplica as variáveis do Jira a cada consulta.
 function envForClient() {
   try {
     return applyJiraEnv({ ...process.env }, readEnvFile(envPath));

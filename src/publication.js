@@ -17,6 +17,7 @@ import {
   testDescription,
 } from "./publication-draft.js";
 
+// Serializa um objeto com as chaves ordenadas, para o hash não depender da ordem.
 const canonical = (value) =>
   JSON.stringify(value, (_, v) =>
     v && typeof v === "object" && !Array.isArray(v)
@@ -27,14 +28,17 @@ const canonical = (value) =>
         )
       : v,
   );
+// Calcula o hash SHA-256 usado para detectar mudança de rascunho ou destino.
 export const digest = (value) =>
   createHash("sha256").update(canonical(value)).digest("hex");
+// Normaliza os passos lidos do Xray para action, data e result.
 const stepsOf = (remote) =>
   (remote.steps ?? []).map((s) => ({
     action: s.action ?? "",
     data: s.data ?? "",
     result: s.result ?? "",
   }));
+// Converte os passos do rascunho para o formato que o Xray grava.
 const plannedSteps = (t) =>
   t.steps.map((s) => ({
     action: s.action,
@@ -42,10 +46,13 @@ const plannedSteps = (t) =>
     result: s.expectedResult,
   }));
 
+// Hash do rascunho, do destino e dos testes existentes já revisados.
 const recordHash = (r) =>
   digest({ draft: r.draft, target: r.target, existing: r.existing ?? {} });
 
+// Persiste rascunhos locais e publica testes no Jira/Xray depois da aprovação humana.
 export class PublicationService {
+  // Recebe o diretório local e as funções que abrem Jira, Xray e o destino configurado.
   constructor({ directory, getJira, getXray, getTarget, writesEnabled }) {
     Object.assign(this, {
       directory,
@@ -55,11 +62,13 @@ export class PublicationService {
       writesEnabled,
     });
   }
+  // Rejeita um id que não seja UUID.
   path(id, suffix = ".json") {
     if (!/^[a-f0-9-]{36}$/.test(id))
       throw new Error("ID de rascunho inválido.");
     return join(this.directory, id + suffix);
   }
+  // Grava o rascunho em arquivo temporário e substitui o arquivo final.
   async save(record) {
     const file = this.path(record.id);
     const temp = file + "." + randomUUID() + ".tmp";
@@ -77,6 +86,7 @@ export class PublicationService {
       }
     }
   }
+  // Lê o rascunho e recusa arquivo alterado ou de versão antiga.
   async read(id) {
     const record = JSON.parse(await readFile(this.path(id), "utf8"));
     draftSchema.parse(record.draft);
@@ -86,6 +96,7 @@ export class PublicationService {
       );
     return record;
   }
+  // Impede duas operações ao mesmo tempo no mesmo rascunho.
   async locked(id, action) {
     await mkdir(this.directory, { recursive: true });
     const file = this.path(id, ".lock");
@@ -104,6 +115,7 @@ export class PublicationService {
       await unlink(file);
     }
   }
+  // Valida a história e os Tests de destino e salva a versão que ainda precisa de aprovação.
   async prepare(input, approvedTestIds) {
     const draft = draftSchema.parse(
       approvedTestIds ? { ...input, approvedTestIds } : input,
@@ -175,6 +187,7 @@ export class PublicationService {
     await this.save(record);
     return record;
   }
+  // Lista as histórias já vinculadas ao Test que será reaproveitado.
   async originStories(issue, target = this.getTarget()) {
     const side =
       target.testRelation === "outward" ? "outwardIssue" : "inwardIssue";
@@ -199,6 +212,7 @@ export class PublicationService {
     }
     return stories;
   }
+  // Lê título, descrição, passos, dataset e histórias de origem de um Test Manual.
   async inspectTest(issueKey) {
     issueKeySchema.parse(issueKey);
     const issue = await this.getJira().request(
@@ -218,7 +232,7 @@ export class PublicationService {
       links: issue.fields.issuelinks ?? [],
     };
   }
-  // CLI interativa ou resposta humana a formulário MCP; sem ferramenta de autoaprovação.
+  // Registra a aprovação humana desta versão, vinda da CLI ou do formulário MCP.
   async approve(id, expectedHash, method = "local-interactive-cli") {
     if (!["local-interactive-cli", "mcp-form"].includes(method))
       throw new Error("Método de aprovação inválido.");
@@ -240,6 +254,7 @@ export class PublicationService {
       return { id, approved: true, hash: r.hash };
     });
   }
+  // Confere no Jira/Xray uma criação ou atualização que ficou incerta e marca o resultado.
   async reconcile(id, testId, issueKey) {
     issueKeySchema.parse(issueKey);
     return this.locked(id, async () => {
@@ -322,6 +337,7 @@ export class PublicationService {
       return r;
     });
   }
+  // Cria, atualiza ou reaproveita os testes aprovados e vincula cada um à história.
   async publish(id) {
     return this.locked(id, async () => {
       const r = await this.read(id);
@@ -451,7 +467,7 @@ export class PublicationService {
         if (item.state === "pending") {
           item.state = "creating";
           item.marker = `qa-draft-${r.id}-${i}`;
-          await this.save(r); // Persistir intenção ANTES do efeito externo.
+          await this.save(r);
           try {
             const created = await xray.createTest(
               {

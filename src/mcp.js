@@ -6,6 +6,7 @@ import { draftSchema } from "./publication-draft.js";
 import { workflowInstructions } from "./workflow.js";
 import { publishWithConfirmation } from "./publication-confirmation.js";
 
+// Monta o servidor MCP do Assistente de QA e registra as tools de leitura e publicação.
 export function createMcpServer(getClient, publication) {
   const server = new McpServer(
     { name: "QA-Assistent", version: "0.1.0" },
@@ -17,6 +18,7 @@ export function createMcpServer(getClient, publication) {
     destructiveHint: false,
     openWorldHint: true,
   };
+  // Executa uma tool, anexa o resumo de publicação quando há rascunho e devolve erro sem stack.
   const wrap = (handler) => async (args) => {
     try {
       let data = await handler(args);
@@ -34,6 +36,7 @@ export function createMcpServer(getClient, publication) {
       return { isError: true, content: [{ type: "text", text: message }] };
     }
   };
+  //lê uma issue do Jira pela chave, sem alterar nada.
   server.registerTool(
     "get_issue",
     {
@@ -44,6 +47,7 @@ export function createMcpServer(getClient, publication) {
     },
     wrap(({ key }) => getClient().getIssue(key)),
   );
+  //busca issues por JQL, com limite de páginas.
   server.registerTool(
     "search_issues",
     {
@@ -57,6 +61,7 @@ export function createMcpServer(getClient, publication) {
     },
     wrap(({ jql, maxPages }) => getClient().search(jql, maxPages)),
   );
+  //monta o contexto da história e o levantamento de impacto para gerar testes.
   server.registerTool(
     "build_test_context",
     {
@@ -74,6 +79,7 @@ export function createMcpServer(getClient, publication) {
     })),
   );
   if (publication) {
+    //lê um Test Manual do Xray (passos, dataset e histórias de origem) para reaproveitar.
     server.registerTool(
       "get_xray_test",
       {
@@ -84,6 +90,7 @@ export function createMcpServer(getClient, publication) {
       },
       wrap(({ key }) => publication.inspectTest(key)),
     );
+    //valida os testes aprovados e grava o rascunho local, sem escrever no Jira.
     server.registerTool(
       "prepare_xray_draft",
       {
@@ -109,6 +116,7 @@ export function createMcpServer(getClient, publication) {
         publication.prepare(draft, approvedTestIds),
       ),
     );
+    //consulta o rascunho salvo, a aprovação e o andamento da publicação.
     server.registerTool(
       "get_xray_publication",
       {
@@ -119,6 +127,7 @@ export function createMcpServer(getClient, publication) {
       },
       wrap(({ draftId }) => publication.read(draftId)),
     );
+    //pede confirmação humana e publica o rascunho no Jira/Xray.
     server.registerTool(
       "publish_xray_draft",
       {

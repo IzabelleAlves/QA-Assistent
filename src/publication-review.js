@@ -1,3 +1,4 @@
+// Converte um objeto de campos extras em linhas legíveis para a revisão.
 const valueLines = (value, prefix = "") => {
   if (value && typeof value === "object")
     return Object.entries(value).flatMap(([key, child]) =>
@@ -5,6 +6,7 @@ const valueLines = (value, prefix = "") => {
     );
   return [`${prefix}: ${String(value ?? "—")}`];
 };
+// Formata a lista de passos para o texto de revisão.
 const steps = (list) =>
   list.flatMap((s, i) => [
     `Passo ${i + 1}`,
@@ -14,9 +16,10 @@ const steps = (list) =>
     "",
   ]);
 
+// Escolhe o singular ou o plural conforme a quantidade.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** Texto curto do formulário MCP. A revisão completa fica no chat; o card da IDE não rola nem recebe clique quando a mensagem é longa. */
+// Texto curto do formulário MCP: o que será criado, atualizado ou reaproveitado.
 export function publicationConfirmationMessage(record) {
   const { draft } = record;
   const tests = draft.tests ?? [];
@@ -57,6 +60,7 @@ export function publicationConfirmationMessage(record) {
   return lines.join("\n");
 }
 
+// Monta a revisão completa do rascunho: destino, passos atuais e passos a publicar.
 export function publicationReview(record) {
   const { draft, target = {}, existing = {} } = record;
   const lines = [
@@ -114,7 +118,7 @@ export function publicationReview(record) {
   return lines.join("\n");
 }
 
-/** Contrato de resposta: a lista de reaproveitados e sua origem nunca é truncada. */
+// Resume quantos testes criar, reaproveitar ou atualizar, com origem e história alvo.
 export function publicationSummary(record) {
   const { draft, existing = {}, target = {} } = record;
   const reference = (key) =>

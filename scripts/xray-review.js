@@ -1,3 +1,4 @@
+// CLI local para listar vínculos, mostrar, aprovar ou reutilizar um rascunho no Xray.
 import { loadEnvFile } from "node:process";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";

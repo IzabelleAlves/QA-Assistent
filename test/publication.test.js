@@ -29,6 +29,7 @@ const input = {
     },
   ],
 };
+// Monta um serviço de publicação com Jira e Xray simulados para os testes.
 async function fixture() {
   await mkdir("outputs/test-runs", { recursive: true });
   const directory = await mkdtemp(join("outputs/test-runs", "qa-xray-test-"));
@@ -570,6 +571,7 @@ test("GraphQL com erro parcial não é tratado como criação confirmada", async
   );
 });
 
+// Cenário em que o destino é acrescentar passos a um Test que já existe.
 async function existingFixture() {
   const f = await fixture();
   const request = f.jira.request;
@@ -672,6 +674,7 @@ test("timeout de adição bloqueia repetição e permite reconciliar resultado c
   assert.equal(f.remoteSteps.length, 2);
 });
 
+// Cenário em que o destino é só vincular um Test existente, sem alterar o conteúdo.
 async function reuseFixture() {
   const f = await existingFixture();
   f.input = structuredClone(f.input);
