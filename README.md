@@ -103,7 +103,9 @@ Confira o acesso com uma história no chat da IDE, pela tool `get_issue`. O `.en
 
 O script copia `src`, `prompts`, `package.json` e `package-lock.json` para `%LOCALAPPDATA%\AssistenteDeQA`, instala as dependências ali, grava o `.env` com os parâmetros e registra esse `src/server.js` no editor. O `.env` do repositório não é copiado. Uma entrada `QA-Assistent` já existente passa a apontar para a pasta instalada; os outros servidores permanecem.
 
-A janela pede os mesmos dados em etapas e chama esse script. Ela não consulta o Jira.
+Quem recebe a pasta dá dois cliques em `Instalar Assistente de QA.cmd`. O arquivo abre a janela sem usar o terminal. A janela pede os mesmos dados em etapas e chama o script. Ela não consulta o Jira. Se a máquina já tem Node.js 22 ou superior, esse executável é registrado no editor. Se não tem, a janela baixa o Node.js 22 oficial para `%LOCALAPPDATA%\AssistenteDeQA\node`, confere o hash publicado e registra esse `node.exe`.
+
+O mesmo arquivo pode ser aberto pelo terminal:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install-wizard.ps1

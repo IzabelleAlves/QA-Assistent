@@ -135,13 +135,54 @@ function Set-InstallEnv($process, [string]$name, [string]$value) {
   if ($value) { $process.EnvironmentVariables[$name] = $value }
 }
 
+function Get-NodeMajor([string]$exe) {
+  try {
+    $raw = & $exe -p "process.versions.node"
+    if ($raw -match '^(\d+)\.') { return [int]$Matches[1] }
+  } catch {}
+  return 0
+}
+
+function Ensure-Node {
+  $cmd = Get-Command node -ErrorAction SilentlyContinue
+  if ($cmd -and (Get-NodeMajor $cmd.Source) -ge 22) { return $cmd.Source }
+  $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "win-arm64" } else { "win-x64" }
+  $runtime = Join-Path $env:LOCALAPPDATA "AssistenteDeQA\node"
+  $nodeExe = Join-Path $runtime "node.exe"
+  if ((Test-Path $nodeExe) -and (Get-NodeMajor $nodeExe) -ge 22) { return $nodeExe }
+  $log.Text = "Não há Node.js 22 nesta máquina. Baixando o Node.js oficial…"
+  [System.Windows.Forms.Application]::DoEvents()
+  $sums = (Invoke-WebRequest -Uri "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt" -UseBasicParsing).Content
+  $found = [regex]::Match($sums, "(?m)^([a-f0-9]{64})\s+(node-v\d+\.\d+\.\d+-$arch\.zip)$")
+  if (-not $found.Success) { throw "Não foi possível localizar o Node.js 22 para Windows." }
+  $zip = Join-Path $env:TEMP $found.Groups[2].Value
+  Invoke-WebRequest -Uri "https://nodejs.org/dist/latest-v22.x/$($found.Groups[2].Value)" -OutFile $zip -UseBasicParsing
+  $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
+  if ($actual -ne $found.Groups[1].Value) { throw "O arquivo do Node.js não confere com o hash oficial." }
+  $extract = Join-Path $env:TEMP ("node-extract-" + [guid]::NewGuid().ToString("N"))
+  Expand-Archive -Path $zip -DestinationPath $extract
+  $inner = Get-ChildItem -Path $extract -Directory | Select-Object -First 1
+  New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+  Copy-Item -Path (Join-Path $inner.FullName "*") -Destination $runtime -Recurse -Force
+  Remove-Item -Path $extract -Recurse -Force
+  Remove-Item -Path $zip -Force
+  return $nodeExe
+}
+
 function Start-Install {
   $script:running = $true
   $script:index = $pages.Count - 1
   $log.Text = "Conferindo acesso e instalando…"
   Show-Page
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = "node"
+  try {
+    $psi.FileName = Ensure-Node
+  } catch {
+    $log.Text = $_.Exception.Message
+    $script:running = $false
+    Show-Page
+    return
+  }
   $psi.Arguments = "scripts/install.js --from-env"
   $psi.WorkingDirectory = $root
   $psi.UseShellExecute = $false
@@ -178,7 +219,7 @@ function Start-Install {
       $log.Text = "A instalação parou.`r`n`r`n$($stderr.ToString().Trim())"
     }
   } catch {
-    $log.Text = "Não foi possível iniciar o Node. Instale o Node.js 22 ou superior e tente de novo."
+    $log.Text = $_.Exception.Message
   }
   $script:running = $false
   Show-Page

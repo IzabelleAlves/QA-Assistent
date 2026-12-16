@@ -1,4 +1,5 @@
 // Copia o servidor para uma pasta fixa, grava o .env e registra esse caminho no editor. Faz a instalação.
+import { existsSync } from "node:fs";
 import { cp, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -18,6 +19,7 @@ import {
   renderEnv,
 } from "./install-layout.js";
 import { verifyInstallAccess } from "./install-check.js";
+import { nodeIsSupported, npmCliPath } from "./node-runtime.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -30,11 +32,16 @@ export async function copyRuntime(source, target) {
 }
 
 function runNpmCi(target) {
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const cli = npmCliPath(process.execPath);
+  const command = existsSync(cli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
+  const args = existsSync(cli)
+    ? [cli, "ci", "--ignore-scripts"]
+    : ["ci", "--ignore-scripts"];
   return new Promise((resolve, reject) => {
-    const child = spawn(npm, ["ci", "--ignore-scripts"], {
+    const child = spawn(command, args, {
       cwd: target,
       stdio: "inherit",
+      shell: !existsSync(cli) && process.platform === "win32",
     });
     child.on("error", reject);
     child.on("exit", (code) => {
@@ -79,6 +86,10 @@ export async function install(argv, { source = root, fetchImpl = fetch } = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!nodeIsSupported(process.versions.node)) {
+    console.error("É preciso Node.js 22 ou superior.");
+    process.exit(1);
+  }
   const argv = process.argv.slice(2);
   const fromEnv = argv.includes("--from-env");
   const args = fromEnv
