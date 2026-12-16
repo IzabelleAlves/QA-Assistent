@@ -7,6 +7,7 @@ import { parseEnv } from "node:util";
 import {
   argvFromInstallEnv,
   installDirectory,
+  chooseCoverageLink,
   parseInstallArgs,
   renderEnv,
 } from "../scripts/install-layout.js";
@@ -46,6 +47,21 @@ test("variáveis da janela viram os mesmos argumentos e valor vazio fica de fora
     }),
     ["--jira-url", "https://equipe.atlassian.net", "--jira-token", "token"],
   );
+});
+
+test("escolhe o vínculo tests e a direção desse lado", () => {
+  assert.deepEqual(
+    chooseCoverageLink([
+      { id: "10000", name: "Blocks", outward: "blocks", inward: "is blocked by" },
+      { id: "10108", name: "Test", outward: "tests", inward: "is tested by" },
+    ]),
+    { id: "10108", direction: "outward", name: "Test", label: "tests" },
+  );
+  assert.equal(
+    chooseCoverageLink([{ id: "50", name: "Cobertura", outward: "tested by", inward: "tests" }]).direction,
+    "inward",
+  );
+  assert.equal(chooseCoverageLink([]), null);
 });
 
 test("argumento desconhecido e valor ausente falham sem usar o segredo", () => {

@@ -1,6 +1,12 @@
 ﻿# Janela Next / Avançar / Concluir. Só coleta os campos e chama scripts/install.js.
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -Name ConsoleWindow -Namespace Native -MemberDefinition @"
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+"@
+$console = [Native.ConsoleWindow]::GetConsoleWindow()
+if ($console -ne [IntPtr]::Zero) { [void][Native.ConsoleWindow]::ShowWindow($console, 0) }
 
 $root = Split-Path -Parent $PSScriptRoot
 $form = New-Object System.Windows.Forms.Form
@@ -91,22 +97,23 @@ $xray.Controls.Add($editorLabel)
 $xray.Controls.Add($editor)
 
 $advanced = Add-Page "Avançado"
-$sites = Add-Field $advanced "Outros sites, separados por vírgula" 48
-$acceptance = Add-Field $advanced "Campo de critérios (customfield_...)" 100
-$cloudId = Add-Field $advanced "Cloud ID" 152
-$linkType = Add-Field $advanced "ID do vínculo de cobertura" 204
+$linkType = Add-Field $advanced "ID do vínculo de cobertura" 52
 $relationLabel = New-Object System.Windows.Forms.Label
 $relationLabel.Text = "Direção do vínculo, vista do Test"
-$relationLabel.Location = New-Object System.Drawing.Point(16, 258)
+$relationLabel.Location = New-Object System.Drawing.Point(16, 110)
 $relationLabel.AutoSize = $true
 $relation = New-Object System.Windows.Forms.ComboBox
-$relation.Location = New-Object System.Drawing.Point(16, 278)
+$relation.Location = New-Object System.Drawing.Point(16, 130)
 $relation.Size = New-Object System.Drawing.Size(200, 24)
 $relation.DropDownStyle = "DropDownList"
 [void]$relation.Items.AddRange(@("outward", "inward"))
 $relation.SelectedIndex = 0
+$linkHint = New-Object System.Windows.Forms.Label
+$linkHint.Location = New-Object System.Drawing.Point(16, 170)
+$linkHint.Size = New-Object System.Drawing.Size(480, 40)
 $advanced.Controls.Add($relationLabel)
 $advanced.Controls.Add($relation)
+$advanced.Controls.Add($linkHint)
 
 $progress = Add-Page "Instalação"
 $log = New-Object System.Windows.Forms.TextBox
@@ -201,9 +208,6 @@ function Start-Install {
   Set-InstallEnv $psi "QA_INSTALL_XRAY_CLIENT_SECRET" $clientSecret.Text
   $editorValue = @("both", "cursor", "vscode")[$editor.SelectedIndex]
   Set-InstallEnv $psi "QA_INSTALL_EDITOR" $editorValue
-  Set-InstallEnv $psi "QA_INSTALL_JIRA_SITES" $sites.Text.Trim()
-  Set-InstallEnv $psi "QA_INSTALL_ACCEPTANCE_FIELD" $acceptance.Text.Trim()
-  Set-InstallEnv $psi "QA_INSTALL_CLOUD_ID" $cloudId.Text.Trim()
   Set-InstallEnv $psi "QA_INSTALL_LINK_TYPE_ID" $linkType.Text.Trim()
   Set-InstallEnv $psi "QA_INSTALL_RELATION" $relation.SelectedItem
   try {
@@ -229,6 +233,31 @@ function Start-Install {
   Show-Page
 }
 
+function Find-CoverageLink([string]$node) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $node
+  $psi.Arguments = "scripts/install-discover.js"
+  $psi.WorkingDirectory = $root
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.CreateNoWindow = $true
+  $psi.EnvironmentVariables["JIRA_BASE_URL"] = $url.Text.Trim()
+  $psi.EnvironmentVariables["JIRA_EMAIL"] = $email.Text.Trim()
+  $psi.EnvironmentVariables["JIRA_API_TOKEN"] = $token.Text
+  $psi.EnvironmentVariables["XRAY_WRITE_ENABLED"] = $(if ($write.Checked) { "true" } else { "false" })
+  $psi.EnvironmentVariables["XRAY_CLIENT_ID"] = $clientId.Text.Trim()
+  $psi.EnvironmentVariables["XRAY_CLIENT_SECRET"] = $clientSecret.Text
+  $process = New-Object System.Diagnostics.Process
+  $process.StartInfo = $psi
+  [void]$process.Start()
+  $stdout = $process.StandardOutput.ReadToEnd()
+  $stderr = $process.StandardError.ReadToEnd()
+  $process.WaitForExit()
+  if ($process.ExitCode -ne 0) { throw $stderr.Trim() }
+  return $stdout.Trim() | ConvertFrom-Json
+}
+
 $back.Add_Click({
   if ($script:index -gt 0) { $script:index -= 1; Show-Page }
 })
@@ -243,6 +272,25 @@ $next.Add_Click({
   if ($script:index -eq 2 -and $write.Checked -and (-not $clientId.Text.Trim() -or -not $clientSecret.Text)) {
     [void][System.Windows.Forms.MessageBox]::Show("Informe o Client ID e o Client Secret, ou desmarque a publicacao.")
     return
+  }
+  if ($script:index -eq 2) {
+    $next.Enabled = $false
+    $next.Text = "Consultando..."
+    try {
+      $node = Ensure-Node
+      $found = Find-CoverageLink $node
+      if ($found -and $found.id) {
+        $linkType.Text = [string]$found.id
+        $relation.SelectedItem = [string]$found.direction
+        $linkHint.Text = "Encontrado no Jira: $($found.name), lado $($found.label)."
+      } else {
+        $linkHint.Text = "Nenhum vínculo com o texto tests foi encontrado. Informe o ID."
+      }
+    } catch {
+      [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message)
+      Show-Page
+      return
+    }
   }
   if ($script:index -eq ($pages.Count - 2)) { Start-Install; return }
   $script:index += 1

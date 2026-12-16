@@ -14,9 +14,6 @@ const FLAGS = {
   "--jira-url": "jiraUrl",
   "--jira-email": "jiraEmail",
   "--jira-token": "jiraToken",
-  "--jira-sites": "jiraSites",
-  "--jira-acceptance-field": "acceptanceField",
-  "--jira-cloud-id": "cloudId",
   "--xray-client-id": "xrayClientId",
   "--xray-client-secret": "xrayClientSecret",
   "--xray-write": "xrayWrite",
@@ -46,9 +43,6 @@ export const INSTALL_ENV_FLAGS = {
   QA_INSTALL_JIRA_URL: "--jira-url",
   QA_INSTALL_JIRA_EMAIL: "--jira-email",
   QA_INSTALL_JIRA_TOKEN: "--jira-token",
-  QA_INSTALL_JIRA_SITES: "--jira-sites",
-  QA_INSTALL_ACCEPTANCE_FIELD: "--jira-acceptance-field",
-  QA_INSTALL_CLOUD_ID: "--jira-cloud-id",
   QA_INSTALL_XRAY_CLIENT_ID: "--xray-client-id",
   QA_INSTALL_XRAY_CLIENT_SECRET: "--xray-client-secret",
   QA_INSTALL_XRAY_WRITE: "--xray-write",
@@ -87,6 +81,29 @@ export function parseInstallArgs(argv) {
     index += 1;
   }
   return values;
+}
+
+// Escolhe o vínculo em que um dos lados se chama tests. A direção é a desse lado.
+export function chooseCoverageLink(types) {
+  const list = Array.isArray(types) ? types : [];
+  const matches = list.filter(
+    (type) =>
+      String(type?.outward ?? "").toLowerCase() === "tests" ||
+      String(type?.inward ?? "").toLowerCase() === "tests",
+  );
+  const chosen =
+    matches.find((type) => /test/i.test(String(type?.name ?? ""))) ??
+    matches[0] ??
+    null;
+  if (!chosen?.id) return null;
+  const direction =
+    String(chosen.outward ?? "").toLowerCase() === "tests" ? "outward" : "inward";
+  return {
+    id: String(chosen.id),
+    direction,
+    name: String(chosen.name ?? ""),
+    label: direction === "outward" ? String(chosen.outward) : String(chosen.inward),
+  };
 }
 
 function envLine(key, value) {
@@ -139,9 +156,6 @@ export function renderEnv(values) {
     envLine("JIRA_BASE_URL", jiraUrl),
     envLine("JIRA_EMAIL", values.jiraEmail.trim()),
     envLine("JIRA_API_TOKEN", values.jiraToken),
-    envLine("JIRA_SITE_URLS", values.jiraSites ?? ""),
-    envLine("JIRA_ACCEPTANCE_FIELD", values.acceptanceField ?? ""),
-    envLine("JIRA_CLOUD_ID", values.cloudId ?? ""),
     envLine("XRAY_CLIENT_ID", values.xrayClientId ?? ""),
     envLine("XRAY_CLIENT_SECRET", values.xrayClientSecret ?? ""),
     envLine("XRAY_WRITE_ENABLED", write),
