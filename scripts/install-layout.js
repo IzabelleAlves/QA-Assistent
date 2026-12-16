@@ -42,6 +42,36 @@ export function installDirectory({
   return path.join(data, "AssistenteDeQA");
 }
 
+export const INSTALL_ENV_FLAGS = {
+  QA_INSTALL_JIRA_URL: "--jira-url",
+  QA_INSTALL_JIRA_EMAIL: "--jira-email",
+  QA_INSTALL_JIRA_TOKEN: "--jira-token",
+  QA_INSTALL_JIRA_SITES: "--jira-sites",
+  QA_INSTALL_ACCEPTANCE_FIELD: "--jira-acceptance-field",
+  QA_INSTALL_CLOUD_ID: "--jira-cloud-id",
+  QA_INSTALL_XRAY_CLIENT_ID: "--xray-client-id",
+  QA_INSTALL_XRAY_CLIENT_SECRET: "--xray-client-secret",
+  QA_INSTALL_XRAY_WRITE: "--xray-write",
+  QA_INSTALL_LINK_TYPE_ID: "--xray-link-type-id",
+  QA_INSTALL_RELATION: "--xray-relation",
+  QA_INSTALL_RELATION_LABEL: "--xray-relation-label",
+  QA_INSTALL_XRAY_BASE_URL: "--xray-base-url",
+  QA_INSTALL_EXTRA_FIELDS: "--xray-extra-fields",
+  QA_INSTALL_EDITOR: "--editor",
+  QA_INSTALL_TARGET: "--target",
+};
+
+// A janela passa os campos por variável de ambiente do processo, não pela linha de comando.
+export function argvFromInstallEnv(env) {
+  const argv = [];
+  for (const [key, flag] of Object.entries(INSTALL_ENV_FLAGS)) {
+    const value = env[key];
+    if (value == null || value === "") continue;
+    argv.push(flag, value);
+  }
+  return argv;
+}
+
 export function parseInstallArgs(argv) {
   const values = {};
   for (let index = 0; index < argv.length; index += 1) {

@@ -13,6 +13,7 @@ import {
 import {
   RUNTIME_ENTRIES,
   installDirectory,
+  argvFromInstallEnv,
   parseInstallArgs,
   renderEnv,
 } from "./install-layout.js";
@@ -78,7 +79,12 @@ export async function install(argv, { source = root, fetchImpl = fetch } = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  install(process.argv.slice(2)).catch((error) => {
+  const argv = process.argv.slice(2);
+  const fromEnv = argv.includes("--from-env");
+  const args = fromEnv
+    ? argvFromInstallEnv(process.env).concat(argv.filter((item) => item !== "--from-env"))
+    : argv;
+  install(args).catch((error) => {
     console.error(error.message);
     process.exit(1);
   });

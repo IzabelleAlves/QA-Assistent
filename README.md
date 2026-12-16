@@ -103,6 +103,14 @@ Confira o acesso com uma história no chat da IDE, pela tool `get_issue`. O `.en
 
 O script copia `src`, `prompts`, `package.json` e `package-lock.json` para `%LOCALAPPDATA%\AssistenteDeQA`, instala as dependências ali, grava o `.env` com os parâmetros e registra esse `src/server.js` no editor. O `.env` do repositório não é copiado. Uma entrada `QA-Assistent` já existente passa a apontar para a pasta instalada; os outros servidores permanecem.
 
+A janela pede os mesmos dados em etapas e chama esse script. Ela não consulta o Jira.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/install-wizard.ps1
+```
+
+O comando direto continua disponível:
+
 ```powershell
 node scripts/install.js --jira-url https://seu-site.atlassian.net --jira-email seu-email@empresa.com --jira-token SEU_TOKEN --xray-client-id SEU_ID --xray-client-secret SEU_SEGREDO
 ```

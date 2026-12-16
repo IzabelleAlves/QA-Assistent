@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import {
+  argvFromInstallEnv,
   installDirectory,
   parseInstallArgs,
   renderEnv,
@@ -33,6 +34,17 @@ test("pasta padrão no Windows fica em LocalAppData", () => {
       home: path.join("C:", "Users", "qa"),
     }),
     path.join("C:", "Users", "qa", "AppData", "Local", "AssistenteDeQA"),
+  );
+});
+
+test("variáveis da janela viram os mesmos argumentos e valor vazio fica de fora", () => {
+  assert.deepEqual(
+    argvFromInstallEnv({
+      QA_INSTALL_JIRA_URL: "https://equipe.atlassian.net",
+      QA_INSTALL_JIRA_TOKEN: "token",
+      QA_INSTALL_XRAY_WRITE: "",
+    }),
+    ["--jira-url", "https://equipe.atlassian.net", "--jira-token", "token"],
   );
 });
 
