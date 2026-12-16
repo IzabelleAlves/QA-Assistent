@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-start "" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0scripts\install-wizard.ps1"
+wscript.exe //nologo "%~dp0scripts\launch-hidden.vbs" "%~dp0scripts\install-wizard.ps1"

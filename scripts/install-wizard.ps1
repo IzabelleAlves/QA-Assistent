@@ -10,6 +10,22 @@ $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedDialog"
 $form.MaximizeBox = $false
 
+$bar = New-Object System.Windows.Forms.Panel
+$bar.Dock = "Bottom"
+$bar.Height = 52
+$form.Controls.Add($bar)
+$back = New-Object System.Windows.Forms.Button
+$back.Text = "Voltar"
+$back.Size = New-Object System.Drawing.Size(90, 28)
+$back.Location = New-Object System.Drawing.Point(300, 12)
+$next = New-Object System.Windows.Forms.Button
+$next.Text = "Avançar"
+$next.Size = New-Object System.Drawing.Size(100, 28)
+$next.Location = New-Object System.Drawing.Point(400, 12)
+$bar.Controls.Add($back)
+$bar.Controls.Add($next)
+$form.AcceptButton = $next
+
 $pages = @()
 function Add-Page([string]$title) {
   $panel = New-Object System.Windows.Forms.Panel
@@ -100,18 +116,6 @@ $log.ScrollBars = "Vertical"
 $log.Location = New-Object System.Drawing.Point(16, 52)
 $log.Size = New-Object System.Drawing.Size(480, 250)
 $progress.Controls.Add($log)
-
-$back = New-Object System.Windows.Forms.Button
-$back.Text = "Voltar"
-$back.Location = New-Object System.Drawing.Point(300, 372)
-$back.Size = New-Object System.Drawing.Size(90, 28)
-$next = New-Object System.Windows.Forms.Button
-$next.Text = "Avancar"
-$next.Location = New-Object System.Drawing.Point(400, 372)
-$next.Size = New-Object System.Drawing.Size(100, 28)
-$form.Controls.Add($back)
-$form.Controls.Add($next)
-$form.AcceptButton = $next
 
 $script:index = 0
 $script:running = $false
