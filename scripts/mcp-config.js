@@ -61,6 +61,14 @@ export function upsertServer(config, field, entry, name = SERVER_NAME) {
   };
 }
 
+// Remove só o QA-Assistent. Os outros servidores do arquivo permanecem.
+export function removeServer(config, field, name = SERVER_NAME) {
+  if (!config[field]?.[name]) return { config, removed: false };
+  const servers = { ...config[field] };
+  delete servers[name];
+  return { removed: true, config: { ...config, [field]: servers } };
+}
+
 export async function readJson(file) {
   try {
     return JSON.parse(await readFile(file, "utf8"));
@@ -81,6 +89,21 @@ export async function writeServer(
   const current = await readJson(file);
   const result = (replace ? upsertServer : addServer)(current, field, entry, name);
   if (result.created || replace) {
+    await writeFile(file, JSON.stringify(result.config, null, 2) + "\n");
+  }
+  return result;
+}
+
+export async function deleteServer(file, field, name = SERVER_NAME) {
+  let current;
+  try {
+    current = JSON.parse(await readFile(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return { removed: false };
+    throw error;
+  }
+  const result = removeServer(current, field, name);
+  if (result.removed) {
     await writeFile(file, JSON.stringify(result.config, null, 2) + "\n");
   }
   return result;

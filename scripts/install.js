@@ -20,6 +20,7 @@ import {
 } from "./install-layout.js";
 import { verifyInstallAccess } from "./install-check.js";
 import { nodeIsSupported, npmCliPath } from "./node-runtime.js";
+import { updateInstallation } from "./maintenance.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -90,13 +91,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error("É preciso Node.js 22 ou superior.");
     process.exit(1);
   }
-  const argv = process.argv.slice(2);
-  const fromEnv = argv.includes("--from-env");
-  const args = fromEnv
-    ? argvFromInstallEnv(process.env).concat(argv.filter((item) => item !== "--from-env"))
-    : argv;
+  const argv = process.argv.slice(2).filter((item) => item !== "--from-env");
+  const fromEnv = process.argv.includes("--from-env");
+  if (argv[0] === "--update") {
+    const targetIndex = argv.indexOf("--target");
+    const target = targetIndex >= 0 ? argv[targetIndex + 1] : undefined;
+    updateInstallation({
+      source: root,
+      ...(target ? { target } : {}),
+      npm: runNpmCi,
+    }).catch((error) => {
+      console.error(error.message);
+      process.exit(1);
+    });
+  } else {
+  const args = fromEnv ? argvFromInstallEnv(process.env).concat(argv) : argv;
   install(args).catch((error) => {
     console.error(error.message);
     process.exit(1);
   });
+  }
 }

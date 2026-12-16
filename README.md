@@ -121,6 +121,8 @@ Antes de copiar e de registrar o editor, o script consulta o Jira com esses dado
 
 `--xray-write false` instala só a consulta, sem credencial do Xray. `--editor cursor`, `--editor vscode` ou `--editor both` (padrão) escolhe onde registrar. `--target` troca a pasta. Os campos opcionais usam os mesmos padrões do `.env.example`.
 
+Dois cliques em `Atualizar Assistente de QA.cmd` substituem o programa instalado e preservam o `.env`. Dois cliques em `Desinstalar Assistente de QA.cmd` pedem confirmação, apagam a pasta instalada e removem só a entrada `QA-Assistent` do Cursor e do VS Code.
+
 ## Conectar à IDE
 
 Execute o script do editor utilizado:
