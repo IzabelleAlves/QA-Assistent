@@ -1,26 +1,27 @@
 // Registra o servidor QA-Assistent no mcp.json do Cursor, sem gravar credenciais.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+// Padrão: configuração do usuário, disponível em qualquer janela.
+// --project grava .cursor/mcp.json nesta pasta.
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  cursorUserConfigPath,
+  serverDefinition,
+  writeServer,
+} from "./mcp-config.js";
 
-const dir = new URL("../.cursor/", import.meta.url);
-const file = new URL("mcp.json", dir);
-await mkdir(dir, { recursive: true });
-let config = {};
-try {
-  config = JSON.parse(await readFile(file, "utf8"));
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
-if (config.mcpServers?.["QA-Assistent"]) {
-  console.log("Configuração QA-Assistent já existe; preservada.");
-} else {
-  config.mcpServers = {
-    ...config.mcpServers,
-    "QA-Assistent": {
-      command: process.execPath,
-      args: [fileURLToPath(new URL("../src/server.js", import.meta.url))],
-    },
-  };
-  await writeFile(file, JSON.stringify(config, null, 2) + "\n");
-  console.log("Configuração local do Cursor criada sem credenciais.");
-}
+const root = fileURLToPath(new URL("..", import.meta.url));
+const project = process.argv.includes("--project");
+const file = project
+  ? path.join(root, ".cursor", "mcp.json")
+  : cursorUserConfigPath();
+const entry = serverDefinition(
+  "cursor",
+  process.execPath,
+  fileURLToPath(new URL("../src/server.js", import.meta.url)),
+);
+const { created } = await writeServer(file, "mcpServers", entry);
+console.log(
+  created
+    ? `Configuração do Cursor criada sem credenciais: ${file}`
+    : `Configuração QA-Assistent já existe; preservada: ${file}`,
+);

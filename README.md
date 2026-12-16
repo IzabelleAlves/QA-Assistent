@@ -99,6 +99,16 @@ JIRA_CLOUD_ID=
 
 Confira o acesso com uma história no chat da IDE, pela tool `get_issue`. O `.env` e os arquivos locais de configuração estão ignorados no Git; não envie tokens, segredos ou saídas confidenciais ao chat/repositório. O servidor resolve o `.env` pela localização do projeto, não pela pasta de trabalho do editor.
 
+## Instalar numa pasta fixa
+
+O script copia `src`, `prompts`, `package.json` e `package-lock.json` para `%LOCALAPPDATA%\AssistenteDeQA`, instala as dependências ali, grava o `.env` com os parâmetros e registra esse `src/server.js` no editor. O `.env` do repositório não é copiado. Uma entrada `QA-Assistent` já existente passa a apontar para a pasta instalada; os outros servidores permanecem.
+
+```powershell
+node scripts/install.js --jira-url https://seu-site.atlassian.net --jira-email seu-email@empresa.com --jira-token SEU_TOKEN --xray-client-id SEU_ID --xray-client-secret SEU_SEGREDO
+```
+
+`--xray-write false` instala só a consulta, sem credencial do Xray. `--editor cursor`, `--editor vscode` ou `--editor both` (padrão) escolhe onde registrar. `--target` troca a pasta. Os campos opcionais usam os mesmos padrões do `.env.example`.
+
 ## Conectar à IDE
 
 Execute o script do editor utilizado:
@@ -111,11 +121,11 @@ node scripts/configure-vscode.js
 node scripts/configure-cursor.js
 ```
 
-Os scripts criam `.vscode/mcp.json` ou `.cursor/mcp.json`, com caminhos absolutos de Node e do servidor. Preservam outros servidores e a entrada `QA-Assistent` se ela já existir. Não corrigem caminhos antigos automaticamente.
+Os scripts registram o QA-Assistent na configuração do usuário, com caminhos absolutos de Node e do servidor. No Cursor o arquivo é `%USERPROFILE%\.cursor\mcp.json`. No VS Code é `%APPDATA%\Code\User\mcp.json`. Outros servidores e uma entrada `QA-Assistent` já existente são preservados. O script não corrige caminhos antigos. Para gravar só nesta pasta, use `--project` (`.cursor/mcp.json` ou `.vscode/mcp.json`).
 
-**VS Code:** abra a pasta, entre no Copilot Chat em modo Agent e envie uma mensagem para iniciar a sessão. Na paleta `Ctrl+Shift+P`, abra `MCP: List Servers`, selecione `QA-Assistent` e inicie. Aceite a confiança no servidor se solicitado.
+**VS Code:** entre no Copilot Chat em modo Agent. Na paleta `Ctrl+Shift+P`, abra `MCP: List Servers`, selecione `QA-Assistent` e inicie. Aceite a confiança no servidor se solicitado. A pasta aberta pode ser qualquer uma.
 
-**Cursor:** abra a pasta e habilite `QA-Assistent` nas configurações MCP. Use o chat em modo Agent. Os nomes dos menus podem variar por versão.
+**Cursor:** habilite `QA-Assistent` nas configurações MCP. Use o chat em modo Agent. A pasta aberta pode ser qualquer uma. Os nomes dos menus podem variar por versão.
 
 Para outro cliente MCP, configure transporte **stdio**, executável Node local e argumento com o caminho absoluto de `src/server.js`. O identificador técnico é `QA-Assistent`; o nome do produto é **Assistente de QA**.
 
