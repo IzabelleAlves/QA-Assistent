@@ -107,6 +107,8 @@ O script copia `src`, `prompts`, `package.json` e `package-lock.json` para `%LOC
 node scripts/install.js --jira-url https://seu-site.atlassian.net --jira-email seu-email@empresa.com --jira-token SEU_TOKEN --xray-client-id SEU_ID --xray-client-secret SEU_SEGREDO
 ```
 
+Antes de copiar e de registrar o editor, o script consulta o Jira com esses dados. Com a publicação ligada, também autentica no Xray. Se a URL ou o token estiverem errados, a instalação para com a mensagem do erro e o `mcp.json` não é alterado.
+
 `--xray-write false` instala só a consulta, sem credencial do Xray. `--editor cursor`, `--editor vscode` ou `--editor both` (padrão) escolhe onde registrar. `--target` troca a pasta. Os campos opcionais usam os mesmos padrões do `.env.example`.
 
 ## Conectar à IDE

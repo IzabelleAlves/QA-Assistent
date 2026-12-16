@@ -16,6 +16,7 @@ import {
   parseInstallArgs,
   renderEnv,
 } from "./install-layout.js";
+import { verifyInstallAccess } from "./install-check.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -48,9 +49,10 @@ const editorsOf = {
   both: ["cursor", "vscode"],
 };
 
-export async function install(argv, { source = root } = {}) {
+export async function install(argv, { source = root, fetchImpl = fetch } = {}) {
   const rendered = renderEnv(parseInstallArgs(argv));
-  parseEnv(rendered.text);
+  const env = parseEnv(rendered.text);
+  await verifyInstallAccess(env, fetchImpl);
   const target = parseInstallArgs(argv).target || installDirectory();
   await copyRuntime(source, target);
   await runNpmCi(target);
