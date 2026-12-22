@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PublicationService, digest } from "../src/publication.js";
 import { testDescription } from "../src/publication-draft.js";
+import { datasetCsv, parseDatasetCsv } from "../src/dataset.js";
 import { XrayClient } from "../src/xray.js";
 import { JiraClient } from "../src/jira.js";
 
@@ -250,6 +251,40 @@ for (const mode of [
     assert.equal(state.links, confirmed ? 1 : 0);
   });
 }
+
+test("dataset combinatório publica uma issue e confirma as combinações do Xray", async () => {
+  const { service, state, xray } = await fixture();
+  const draft = datasetInput();
+  const [t] = draft.tests;
+  t.steps[0].data = "${idioma}";
+  t.dataset = {
+    combinatorial: [
+      { name: "idioma", values: ["PT-BR", "ENG"] },
+      { name: "relatorio", values: t.reports },
+    ],
+  };
+  let remote = null;
+  xray.createTest = async () => {
+    state.creates++;
+    return { key: "QA-2", issueId: "102" };
+  };
+  xray.getDataset = async () => remote;
+  xray.importDataset = async (key, data) => {
+    // O Xray devolve as linhas expandidas, em ordem própria.
+    remote = parseDatasetCsv(datasetCsv(data));
+    remote.rows.reverse();
+  };
+  const r = await service.prepare(draft);
+  await service.approve(r.id, r.hash);
+  const [result] = (await service.publish(r.id)).results;
+  assert.equal(result.state, "linked");
+  assert.equal(result.datasetState, "confirmed");
+  assert.equal(result.iterations, 10);
+  assert.equal(state.creates, 1);
+
+  t.steps[0].data = "";
+  await assert.rejects(service.prepare(draft), /Parâmetros/);
+});
 
 test("dataset pertence à versão aprovada e parâmetros ausentes são rejeitados", async () => {
   const { service } = await fixture();

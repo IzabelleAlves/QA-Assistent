@@ -1,3 +1,5 @@
+import { countIterations } from "./dataset.js";
+
 // Converte um objeto de campos extras em linhas legíveis para a revisão.
 const valueLines = (value, prefix = "") => {
   if (value && typeof value === "object")
@@ -19,6 +21,22 @@ const steps = (list) =>
 // Escolhe o singular ou o plural conforme a quantidade.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// Lista o dataset. Os combinatórios mostram só os valores, sem repetir combinações.
+const datasetLines = (dataset) => {
+  const combinatorial = dataset.combinatorial ?? [];
+  const total = countIterations(dataset);
+  return [
+    `Dataset: ${total} iterações planejadas${combinatorial.length ? ", geradas pelo Xray ao combinar os valores" : ""}.`,
+    ...combinatorial.map(
+      (c) => `Parâmetro combinatório ${c.name}: ${c.values.join(", ")}`,
+    ),
+    ...dataset.rows.flatMap((row, i) => [
+      `${combinatorial.length ? "Linha" : "Iteração"} ${i + 1}`,
+      ...row.map((v, c) => `${dataset.parameters[c]}: ${v || "(vazio)"}`),
+    ]),
+  ];
+};
+
 // Texto curto do formulário MCP: o que será criado, atualizado ou reaproveitado.
 export function publicationConfirmationMessage(record) {
   const { draft } = record;
@@ -30,15 +48,13 @@ export function publicationConfirmationMessage(record) {
     (t) => t.destination?.mode === "existing",
   ).length;
   const reuses = tests.filter((t) => t.destination?.mode === "reuse").length;
-  const iterations = tests.reduce(
-    (sum, t) =>
-      sum +
-      ((t.destination?.mode === "reuse"
+  const iterations = tests.reduce((sum, t) => {
+    const dataset =
+      t.destination?.mode === "reuse"
         ? record.existing?.[t.id]?.dataset
-        : t.dataset
-      )?.rows?.length ?? 1),
-    0,
-  );
+        : t.dataset;
+    return sum + (dataset ? countIterations(dataset) : 1);
+  }, 0);
   const actions = [];
   if (creates)
     actions.push(`criar ${plural(creates, "issue Test", "issues Test")}`);
@@ -101,14 +117,11 @@ export function publicationReview(record) {
     const dataset =
       t.destination?.mode === "reuse" ? before?.dataset : t.dataset;
     if (dataset) {
-      lines.push(`Dataset: ${dataset.rows.length} iterações planejadas.`);
-      dataset.rows.forEach((row, i) =>
-        lines.push(
-          `Iteração ${i + 1}`,
-          ...row.map((v, c) => `${dataset.parameters[c]}: ${v || "(vazio)"}`),
-        ),
+      lines.push(
+        ...datasetLines(dataset),
+        "Dataset existente diferente não será sobrescrito.",
+        "",
       );
-      lines.push("Dataset existente diferente não será sobrescrito.", "");
     }
   }
   if (Object.keys(target.extraFields ?? {}).length)

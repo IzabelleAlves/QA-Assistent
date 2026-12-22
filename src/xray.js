@@ -1,4 +1,4 @@
-import { datasetCsv, parseDatasetCsv } from "./dataset.js";
+import { compactDataset, datasetCsv, parseDatasetCsv } from "./dataset.js";
 
 // Cliente da API do Xray Cloud: autenticação, Test Manual e dataset.
 export class XrayClient {
@@ -108,7 +108,8 @@ export class XrayClient {
   // Lê o dataset atual do Test; devolve null quando ainda não existe.
   async getDataset(key) {
     const response = await this.datasetRequest(key);
-    return response ? parseDatasetCsv(await response.text()) : null;
+    const dataset = response ? parseDatasetCsv(await response.text()) : null;
+    return dataset && compactDataset(dataset);
   }
   // Envia o dataset em CSV para o Test. A confirmação fica com quem publica.
   async importDataset(key, dataset) {

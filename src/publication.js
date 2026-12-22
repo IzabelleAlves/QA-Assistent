@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { sameDataset, emptyDataset } from "./dataset.js";
+import { countIterations, sameDataset, emptyDataset } from "./dataset.js";
 import { adfToText, assertStoryIssue } from "./jira.js";
 import {
   assertReportTitles,
@@ -525,7 +525,7 @@ export class PublicationService {
                   throw new Error("Dataset importado não confirmado.");
               }
               item.datasetState = "confirmed";
-              item.iterations = t.dataset.rows.length;
+              item.iterations = countIterations(t.dataset);
               delete item.error;
               await this.save(r);
               return true;

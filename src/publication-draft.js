@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { datasetSchema } from "./dataset.js";
+import { datasetNames, datasetSchema } from "./dataset.js";
 
 // Formato de chave Jira aceito nos rascunhos, por exemplo SCRUM-32.
 export const issueKeySchema = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/);
@@ -87,9 +87,10 @@ export const draftSchema = z
               .matchAll(/\$\{([^}]+)\}/g),
           ].map((m) => m[1]),
         );
+        const names = t.dataset ? datasetNames(t.dataset) : [];
         return (
-          refs.every((p) => t.dataset?.parameters.includes(p)) &&
-          (!t.dataset || t.dataset.parameters.every((p) => refs.includes(p)))
+          refs.every((p) => names.includes(p)) &&
+          names.every((p) => refs.includes(p))
         );
       }),
     "Parâmetros dos passos e colunas do dataset devem corresponder; informe todas as linhas.",

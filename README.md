@@ -297,7 +297,26 @@ O rascunho parametrizado contém:
 
 Esse objeto vai no campo `dataset` de um teste. Os parâmetros dos passos devem corresponder às colunas; cada linha precisa de uma célula textual por parâmetro. Veja o [exemplo completo](examples/xray-dataset.json).
 
-O publicador importa o dataset nativo no nível do Test e verifica os valores exportados. Não cria uma issue por linha e não inicia execuções. Aceita até 30 parâmetros e 200 linhas por teste. Datasets de Test Plan/Test Execution e parâmetros combinatoriais não são suportados.
+O publicador importa o dataset nativo no nível do Test e verifica os valores exportados. Não cria uma issue por linha e não inicia execuções. Aceita até 30 parâmetros e 200 iterações por teste. Datasets de Test Plan/Test Execution não são suportados.
+
+#### Parâmetros combinatórios
+
+Quando as linhas só repetem todas as combinações entre valores, informe os valores em `combinatorial` e o Xray gera as combinações:
+
+```json
+{
+  "parameters": ["idioma", "titulo"],
+  "rows": [
+    ["PT-BR", "Último comentário"],
+    ["ENG", "Last comment"]
+  ],
+  "combinatorial": [
+    { "name": "relatorio", "values": ["Issue List", "Test List", "Gantt Chart"] }
+  ]
+}
+```
+
+Este exemplo gera 2 × 3 = 6 iterações. Valores que andam juntos, como o idioma e o texto naquele idioma, ficam na mesma linha de `rows`. `parameters` e `rows` podem ser omitidos se todos os parâmetros forem combinatórios. Nos passos, use `${relatorio}`, sem o asterisco que o Xray mostra no nome. O agente só deve usar esse recurso quando todas as combinações forem válidas e seguirem a mesma lógica de resultado.
 
 ### Aprovação e escrita
 

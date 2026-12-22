@@ -102,6 +102,33 @@ test("formulário de publicação resume casos e omite passos, notas e dataset",
   assert.ok(message.length < 900);
 });
 
+test("revisão mostra os valores combinatórios e o total, sem listar combinações", () => {
+  const record = {
+    draft: {
+      storyKey: "QA-1",
+      projectKey: "QA",
+      tests: [
+        {
+          id: "CT-1",
+          title: "Validar",
+          steps: [],
+          dataset: {
+            parameters: ["idioma"],
+            rows: [["PT-BR"], ["ENG"]],
+            combinatorial: [{ name: "relatorio", values: ["A", "B", "C"] }],
+          },
+        },
+      ],
+    },
+  };
+  const review = publicationReview(record);
+  assert.match(review, /6 iterações planejadas, geradas pelo Xray/);
+  assert.match(review, /Parâmetro combinatório relatorio: A, B, C/);
+  assert.match(review, /Linha 2\nidioma: ENG/);
+  assert.doesNotMatch(review, /Linha 3|Iteração/);
+  assert.match(publicationConfirmationMessage(record), /6 iterações/);
+});
+
 test("revisão distingue reaproveitamento de criação e adição de passos", () => {
   const record = {
     draft: {
