@@ -82,6 +82,7 @@ export function publicationReview(record) {
         : t.destination?.mode === "existing"
           ? `Adicionar passos ao Test ${t.destination.issueKey}. Os passos atuais serão preservados.`
           : "Criar uma nova issue Test.",
+      ...(t.reports?.length ? [`Reports: ${t.reports.join(", ")}`] : []),
       `Pré-condições: ${t.preconditions || "—"}`,
       `Notas: ${t.notes || "—"}`,
       "Critérios:",

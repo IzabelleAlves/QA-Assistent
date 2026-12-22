@@ -30,6 +30,13 @@ export const draftSchema = z
               z.object({ mode: z.literal("reuse"), issueKey: key }).strict(),
             ]),
             title: z.string().trim().min(1).max(200),
+            reports: z
+              .array(z.string().trim().min(1).max(120))
+              .max(50)
+              .default([])
+              .describe(
+                'Nomes dos reports cobertos pelo teste. Obrigatório em create. Com um report, o título contém esse nome; com vários, o título contém "nos reports" e a descrição publicada lista todos.',
+              ),
             preconditions: z.string().max(10000).default(""),
             notes: z.string().max(10000).default(""),
             criteria: z.array(text).max(50).default([]),
@@ -106,7 +113,29 @@ export const draftSchema = z
     return new Set(keys).size === keys.length && !keys.includes(d.storyKey);
   }, "Cada Test existente recebe um único caso; a história não pode ser usada como Test.");
 
-// Monta a descrição publicada do Test: objetivo e, se houver, a pré-condição.
+// Exige o report no título dos testes novos. Fica fora do schema para que
+// rascunhos salvos antes desta regra ainda possam ser lidos e retomados.
+export function assertReportTitles(draft) {
+  const normalize = (value) =>
+    value.normalize("NFC").replace(/\s+/g, " ").toLowerCase();
+  for (const t of draft.tests) {
+    if (t.destination.mode !== "create") continue;
+    if (!t.reports.length)
+      throw new Error(
+        `Informe em reports o report coberto por ${t.id}. Se a história não disser qual é, pergunte ao QA.`,
+      );
+    const single = t.reports.length === 1;
+    const expected = single ? t.reports[0] : "nos reports";
+    if (!normalize(t.title).includes(normalize(expected)))
+      throw new Error(
+        single
+          ? `O título de ${t.id} deve conter o nome do report, por exemplo "Validar credenciais no ${expected}".`
+          : `${t.id} cobre vários reports: o título deve conter "nos reports", por exemplo "Validar credenciais nos reports". Os nomes entram na descrição.`,
+      );
+  }
+}
+
+// Monta a descrição publicada do Test: objetivo, reports (quando há vários) e pré-condição.
 export function testDescription(test) {
   let objective = String(test.notes || "")
     .trim()
@@ -116,6 +145,8 @@ export function testDescription(test) {
   );
   if (cut >= 0) objective = objective.slice(0, cut).trim();
   const lines = [objective || test.title];
+  if (test.reports?.length > 1)
+    lines.push(`Reports: ${test.reports.join(", ")}.`);
   const precondition = String(test.preconditions || "").trim();
   if (precondition)
     lines.push(

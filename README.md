@@ -262,7 +262,7 @@ O modo reuse aceita Test Manual acessível no mesmo site, inclusive de outro pro
 
 ### Formato dos testes
 
-Para testes novos, o título começa com “Validar” e o nome da funcionalidade, por exemplo “Validar cadastro”. Cada Action nova começa com “O usuário”. Reaproveitados mantêm título e texto originais, mesmo que não sigam esses padrões. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
+Para testes novos, o título começa com “Validar”, seguido do nome da funcionalidade e do report, por exemplo “Validar credenciais no Gantt Chart”. Quando o teste cobre vários reports, o título usa “nos reports” e a descrição lista todos. Os nomes vão no campo `reports` do rascunho; se a história não disser qual é o report, o agente pergunta. Cada Action nova começa com “O usuário”. Reaproveitados mantêm título e texto originais, mesmo que não sigam esses padrões. Na criação, a issue recebe a label AI. Exemplo ilustrativo, dependente de requisito explícito de senha mínima de oito caracteres:
 
 | Step | Action                                                      | Data                     | Expected Result                                                        |
 | ---- | ----------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------- |

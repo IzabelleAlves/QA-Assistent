@@ -2,7 +2,7 @@
 
 Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo escrito durante a preparação do projeto, não evidência de geração automática.
 
-## CT-001 — Validar aplicação de cupom ativo de 10%
+## CT-001 — Validar aplicação de cupom ativo de 10% no Carrinho
 
 - Objetivo: verificar o desconto no subtotal dos produtos.
 - Tipo: positivo; técnica: partição de equivalência.
@@ -16,7 +16,7 @@ Fonte: história fictícia DEMO-1 de `story.json`. Este documento é um exemplo 
 | 1    | O usuário informa o cupom no campo correspondente. | Cupom ativo de 10% preparado para o teste. | Campo contém o cupom informado.              |
 | 2    | O usuário solicita a aplicação do cupom.           |                                            | Desconto de R$ 10,00 e subtotal de R$ 90,00. |
 
-## CT-002 — Validar rejeição de cupom expirado
+## CT-002 — Validar rejeição de cupom expirado no Carrinho
 
 - Tipo: negativo; técnica: partição de equivalência.
 - Fonte: DEMO-1, CA-2.

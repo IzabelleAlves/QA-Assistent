@@ -5,7 +5,8 @@
     {
       "id": "CT-001",
       "destination": { "mode": "create" },
-      "title": "Validar rejeição de cupom expirado",
+      "title": "Validar rejeição de cupom expirado no Carrinho",
+      "reports": ["Carrinho"],
       "preconditions": "Carrinho com subtotal de R$ 100,00 e cupom expirado conhecido.",
       "notes": "Exemplo fictício. Prioridade alta por afetar o preço; partição de equivalência inválida.",
       "criteria": ["CA-2"],

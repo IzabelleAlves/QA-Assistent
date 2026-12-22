@@ -12,6 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { sameDataset, emptyDataset } from "./dataset.js";
 import { adfToText, assertStoryIssue } from "./jira.js";
 import {
+  assertReportTitles,
   draftSchema,
   issueKeySchema,
   testDescription,
@@ -45,6 +46,9 @@ const plannedSteps = (t) =>
     data: s.data,
     result: s.expectedResult,
   }));
+
+// Compara descrições sem depender de quantas quebras separam os parágrafos no Jira.
+const paragraphs = (value) => value.trim().replace(/\s*\n\s*/g, "\n");
 
 // Hash do rascunho, do destino e dos testes existentes já revisados.
 const recordHash = (r) =>
@@ -120,6 +124,7 @@ export class PublicationService {
     const draft = draftSchema.parse(
       approvedTestIds ? { ...input, approvedTestIds } : input,
     );
+    assertReportTitles(draft);
     const target = this.getTarget();
     const jira = this.getJira();
     assertStoryIssue(await jira.getIssue(draft.storyKey));
@@ -300,7 +305,7 @@ export class PublicationService {
       const description = adfToText(issue.fields?.description);
       if (
         !issue.fields?.labels?.includes("AI") ||
-        description.trim() !== testDescription(expected) ||
+        paragraphs(description) !== paragraphs(testDescription(expected)) ||
         issue.fields.summary !== expected.title ||
         issue.fields.project?.key !== r.draft.projectKey
       )

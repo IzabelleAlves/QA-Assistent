@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PublicationService } from "../src/publication.js";
+import { PublicationService, digest } from "../src/publication.js";
 import { testDescription } from "../src/publication-draft.js";
 import { XrayClient } from "../src/xray.js";
 import { JiraClient } from "../src/jira.js";
@@ -14,7 +14,8 @@ const input = {
     {
       id: "CT-1",
       destination: { mode: "create" },
-      title: "Validar cadastro",
+      title: "Validar cadastro no Gantt Chart",
+      reports: ["Gantt Chart"],
       notes: "Confirmar que o cadastro de Ana cria a conta.",
       preconditions: "Usuário na tela de cadastro",
       criteria: ["CA-1"],
@@ -115,6 +116,49 @@ test("rascunho recusa título e action fora do padrão", async () => {
   assert.equal(state.creates, 0);
 });
 
+test("título de teste novo exige o nome do report", async () => {
+  const { service, state } = await fixture();
+  const draft = structuredClone(input);
+  draft.tests[0].title = "Validar cadastro";
+  await assert.rejects(service.prepare(draft), /nome do report/);
+  draft.tests[0].title = "Validar cadastro no gantt  chart";
+  await service.prepare(draft);
+  delete draft.tests[0].reports;
+  await assert.rejects(service.prepare(draft), /pergunte ao QA/);
+  assert.equal(state.creates, 0);
+});
+
+test("vários reports usam nos reports no título e são listados na descrição", async () => {
+  const { service, state } = await fixture();
+  const draft = structuredClone(input);
+  draft.tests[0].reports = ["Gantt Chart", "Issue List"];
+  await assert.rejects(service.prepare(draft), /nos reports/);
+  draft.tests[0].title = "Validar cadastro nos reports";
+  const r = await service.prepare(draft);
+  await service.approve(r.id, r.hash);
+  assert.equal((await service.publish(r.id)).results[0].state, "linked");
+  assert.match(state.description, /Reports: Gantt Chart, Issue List\./);
+});
+
+test("um único report não é repetido na descrição", () => {
+  assert.doesNotMatch(testDescription(input.tests[0]), /Reports:/);
+});
+
+test("rascunho salvo antes da regra do report ainda é lido", async () => {
+  const { service } = await fixture();
+  const r = await service.prepare(input);
+  const stored = JSON.parse(await readFile(service.path(r.id), "utf8"));
+  stored.draft.tests[0].title = "Validar cadastro";
+  delete stored.draft.tests[0].reports;
+  stored.hash = digest({
+    draft: stored.draft,
+    target: stored.target,
+    existing: stored.existing,
+  });
+  await writeFile(service.path(r.id), JSON.stringify(stored));
+  assert.equal((await service.read(r.id)).id, r.id);
+});
+
 test("rascunho recusa issue que não é história", async () => {
   const { service, jira, state } = await fixture();
   jira.getIssue = async (key) => ({ key, type: "Bug" });
@@ -137,6 +181,14 @@ const datasetInput = () => ({
   tests: [
     {
       ...input.tests[0],
+      title: "Validar abertura nos reports",
+      reports: [
+        "Issue List",
+        "Hierarchical List",
+        "Test List",
+        "Requirement List",
+        "Custom API Object List",
+      ],
       steps: [
         {
           action: "O usuário abre o relatório ${relatorio}",
@@ -328,7 +380,7 @@ test("seleção de um entre três cenários publica só o escolhido e rejeita ex
   const proposed = [1, 2, 3].map((n) => ({
     ...input.tests[0],
     id: `CT-${n}`,
-    title: `Validar caso ${n}`,
+    title: `Validar caso ${n} no Gantt Chart`,
   }));
   await assert.rejects(
     service.prepare({ ...input, tests: proposed }, ["CT-2"]),
@@ -369,7 +421,8 @@ test("oito casos aprovados criam oito issues distintas com passos próprios e v�
   const { service, jira, xray } = await fixture();
   const tests = Array.from({ length: 8 }, (_, i) => ({
     id: `CT-${i + 1}`,
-    title: `Validar caso ${i + 1}`,
+    title: `Validar caso ${i + 1} no Gantt Chart`,
+    reports: ["Gantt Chart"],
     destination: { mode: "create" },
     steps: [
       {
@@ -527,7 +580,8 @@ test("reconciliação verifica marcador e passos antes de retomar vínculo", asy
             summary: input.tests[0].title,
             project: { key: "QA" },
             labels: ["AI"],
-            description: testDescription(input.tests[0]),
+            // O Jira devolve os parágrafos separados por uma única quebra.
+            description: testDescription(input.tests[0]).replace(/\n\n/g, "\n"),
           },
         }
       : original(path, body);
